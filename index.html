@@ -114,8 +114,11 @@
   .srow2 input[type=number]{width:84px}
   .sinfo{font-size:13px;color:var(--dim);margin-top:6px}
   .filebtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--acc);color:var(--acc);border-radius:8px;cursor:pointer;font-weight:600}
-  #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:#15181c}
-  #tabs button{border:0;border-radius:0;background:none;min-height:56px;font-size:14px;color:var(--dim)}
+  .lrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .lrow b{flex:1 1 140px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lsec{padding:4px 12px 10px}
+  #tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);background:#15181c}
+  #tabs button{border:0;border-radius:0;background:none;min-height:56px;font-size:13px;padding:4px 2px;color:var(--dim)}
   #tabs button.act{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
 </style>
 </head>
@@ -153,9 +156,18 @@
     <div id="slots"></div>
     <div class="bar" style="padding-bottom:0"><b>Drum-Kit aus dem Song</b><span class="lbl">Schneidet einzelne Schläge aus einer Drumspur und spielt damit Kick, Snare und Hi-Hat.</span></div>
     <div id="kitBox" style="padding:0 12px 6px"></div>
-    <div class="bar" style="padding-bottom:0"><b>Aufnahmen</b><span class="lbl">● Rec oben nimmt alles auf, was du hörst.</span><button id="songAudio">Song als Aufnahme</button></div>
-    <div id="takes"><p class="lbl">Noch keine Aufnahme.</p></div>
+
     <p class="mhint">Spuren aus demselben Song werden gekoppelt: Start, Länge und Tempo gelten dann für alle gleichzeitig. Die Dateien bleiben nur in diesem Browser und sind nach dem Neuladen weg. Fremde Songs nur privat nutzen.</p>
+  </section>
+  <section class="tab" id="tab-lib">
+    <div class="bar"><b>Archiv</b><span class="lbl" id="libInfo">Speicher wird geprüft …</span></div>
+    <div class="lsec"><div class="srow2"><input id="setName" placeholder="Name für das Set" style="flex:1;min-width:0"><button id="setSave">Set speichern</button></div>
+      <p class="lbl" style="margin:6px 0 0">Ein Set merkt sich alles: Spuren, Ausschnitte, Mixer, Szenen, Chops, Muster, Drum-Kit, Tonart und deinen Song.</p>
+      <div id="libSets"></div></div>
+    <div class="bar" style="padding-bottom:0"><b>Spuren und Samples</b><span class="lbl">Jede geladene Datei landet automatisch hier.</span></div>
+    <div class="lsec" id="libFiles"></div>
+    <div class="bar" style="padding-bottom:0"><b>Tracks (Aufnahmen)</b><span class="lbl">● Rec oben nimmt alles auf, was du hörst.</span><button id="songAudio">Song als Aufnahme</button></div>
+    <div id="takes"><p class="lbl">Noch keine Aufnahme.</p></div>
   </section>
   <section class="tab" id="tab-setup">
     <input id="bpm" type="hidden" value="78">
@@ -175,7 +187,7 @@
   </section>
 </main>
 <div id="status">Start tippen, dann Pads antippen oder halten.</div>
-<nav id="tabs"><button data-t="play">Spielen</button><button data-t="mix">Mixer</button><button data-t="fx">FX</button><button data-t="smp">Samples</button><button data-t="setup">Setup</button></nav>
+<nav id="tabs"><button data-t="play">Spielen</button><button data-t="mix">Mixer</button><button data-t="fx">FX</button><button data-t="smp">Samples</button><button data-t="lib">Archiv</button><button data-t="setup">Setup</button></nav>
 </div>
 
 <script>
@@ -634,16 +646,20 @@ async function loadFile(file,k){
   try{
     const raw=await file.arrayBuffer(), dec=await ctx.decodeAudioData(raw);
     const oc=new OfflineAudioContext(1,Math.ceil(dec.duration*SR_S),SR_S), s=oc.createBufferSource(); s.buffer=dec; s.connect(oc.destination); s.start();
-    const buf=await oc.startRendering(), sl=SLOTS[k]; if(sl.src) stopSrc(sl,ctx.currentTime);
-    const nm=file.name.replace(/\.[^.]+$/,''), low=nm.toLowerCase();
+    const buf=await oc.startRendering(), nm=file.name.replace(/\.[^.]+$/,'');
+    const sl=installBuffer(k,buf,nm); sl.fileId=await libSaveBuffer(nm,buf,sl);
+  }catch(e){ status.innerHTML='Datei konnte nicht gelesen werden ('+file.name+').'; }
+}
+function installBuffer(k,buf,nm,meta){
+  const sl=SLOTS[k]; if(sl.src&&ctx) stopSrc(sl,ctx.currentTime); const low=nm.toLowerCase();
     sl.buf=buf; sl.dur=buf.duration; sl.name=/vocal|stimme|gesang/.test(low)?'Gesang':/drum/.test(low)?'Drums':/bass/.test(low)?'Bass':/other|rest|inst/.test(low)?'Rest':nm.slice(0,18);
-    sl.file=nm; analyse(sl);
+    sl.file=nm; analyse(sl); if(meta&&meta.bpm) sl.bpm=meta.bpm;
     const mate=SLOTS.find(o=>o!==sl&&o.buf&&Math.abs(o.dur-sl.dur)<0.06);   // gleiche Länge = Spuren desselben Songs
     if(mate){ if(mate.group===null) mate.group=mate.k; sl.group=mate.group; sl.start=mate.start; sl.len=mate.len; sl.bpm=mate.bpm; }
     else { sl.group=null; sl.start=snap(sl,Math.min(sl.dur*0.3,60)); sl.len=2; }
     tracks[10+k].name=sl.name; if(playMode==='pads') buildGrid(); else { if(chopSlot<0){ chopSlot=k; makeChops(); } buildChops(); } buildMixer(); drawSlots(); drawKit();
     status.innerHTML=`<b>${sl.name}</b> geladen · ${sl.bpm} BPM erkannt. Pad <b>S${k+1}</b> im Spielen-Tab schaltet den Loop.`;
-  }catch(e){ status.innerHTML='Datei konnte nicht gelesen werden ('+file.name+').'; }
+    return sl;
 }
 $('smpFiles').addEventListener('change',async e=>{
   const files=[...e.target.files].sort((a,b)=>{ const o=f=>/drum/i.test(f.name)?0:/bass/i.test(f.name)?1:/other|rest/i.test(f.name)?2:/vocal/i.test(f.name)?3:4; return o(a)-o(b); });
@@ -941,6 +957,76 @@ $('songPlay').onclick=async()=>{ if(SONG.play){ SONG.play=false; songUI(); retur
 $('songAudio').onclick=async()=>{ if(!SONG.len){ status.innerHTML='Noch kein Song aufgenommen – erst im Spielen-Tab <b>● Song</b>.'; return; }
   if(playing) stop(); await start(); songToAudio=true; SONG.arm='play'; if(!rec) recToggle(); showTab('play'); songUI(); status.innerHTML='Song wird abgespielt und als Aufnahme mitgeschnitten …'; };
 
+// ---------- Archiv (IndexedDB): Spuren, Sets, Tracks bleiben dauerhaft im Gerät ----------
+let DBP=null, libOK=true;
+function idb(){ if(!DBP) DBP=new Promise((res,rej)=>{ try{ const r=indexedDB.open('lofigecko',1);
+  r.onupgradeneeded=()=>{ const d=r.result; ['files','pcm','sets','takes'].forEach(s=>{ if(!d.objectStoreNames.contains(s)) d.createObjectStore(s,{keyPath:'id'}); }); };
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); return DBP; }
+async function libTx(store,mode,fn){ const d=await idb(); return new Promise((res,rej)=>{ const tx=d.transaction(store,mode), r=fn(tx.objectStore(store)); tx.oncomplete=()=>res(r?r.result:undefined); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); }
+const libPut=(s,o)=>libTx(s,'readwrite',st=>st.put(o)), libGet=(s,id)=>libTx(s,'readonly',st=>st.get(id)), libAll=s=>libTx(s,'readonly',st=>st.getAll()), libDel=(s,id)=>libTx(s,'readwrite',st=>st.delete(id));
+async function libSaveBuffer(nm,buf,sl){
+  let hs=0; for(const ch of nm) hs=(hs*31+ch.charCodeAt(0))>>>0; const id='f-'+hs.toString(36)+'-'+Math.round(buf.duration*100);
+  try{ if(!(await libGet('files',id))){ const d=buf.getChannelData(0), i16=new Int16Array(d.length); for(let i=0;i<d.length;i++) i16[i]=Math.max(-32768,Math.min(32767,Math.round(d[i]*32767)));
+      await libPut('pcm',{id,data:i16.buffer}); await libPut('files',{id,name:sl.name,file:nm,dur:buf.duration,bpm:sl.bpm,size:i16.byteLength,created:Date.now()});
+      if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }
+    libInfo(); if(curTab==='lib') drawLib(); }catch(e){ libOK=false; libInfo(); }
+  return id;
+}
+async function libLoadToSlot(id,k){
+  if(!ctx) initAudio(); const m=await libGet('files',id), p=await libGet('pcm',id); if(!m||!p) return null;
+  const i16=new Int16Array(p.data), buf=ctx.createBuffer(1,i16.length,SR_S), d=buf.getChannelData(0); for(let i=0;i<i16.length;i++) d[i]=i16[i]/32768;
+  const sl=installBuffer(k,buf,m.file||m.name,m); sl.fileId=id; return sl;
+}
+async function libInfo(){
+  const el=$('libInfo'); if(!el) return; if(!libOK){ el.textContent='Archiv in dieser Ansicht nicht verfügbar – in der installierten App (PWA) funktioniert es.'; return; }
+  try{ const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null, ps=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;
+    el.textContent=e?`belegt ${Math.round(e.usage/1048576)} MB von ca. ${Math.round(e.quota/1048576/1024*10)/10} GB${ps?' · dauerhaft geschützt':''}`:''; }catch(x){ el.textContent=''; }
+}
+function captureSet(name){
+  return {id:'set-'+Date.now(),name,created:Date.now(),bpm,root,tune:P.tune,keyLock,P:{...P},scene,sxfade:$('sxfade').value,
+    tracks:tracks.map(t=>({on:t.on,vol:t.vol})),
+    slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group}:null),
+    chops:{slot:chopSlot,bars:chopBars,pitch:CP.pitch,list:chops,pat:{bars:chopPat.bars,ev:chopPat.ev}},
+    kit:{slot:kitSlot,on:kitOn,KIT}, song:{init:SONG.init,ev:SONG.ev,len:SONG.len}};
+}
+async function applySet(st){
+  if(playing) stop(); status.innerHTML=`Lade Set <b>${st.name}</b> …`;
+  for(let k=0;k<4;k++){ const s=st.slots[k]; if(s&&s.fileId){ const sl=await libLoadToSlot(s.fileId,k); if(sl) Object.assign(sl,{start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,cKey:''}); }
+    else if(SLOTS[k].buf){ Object.assign(SLOTS[k],{buf:null,name:'',group:null}); tracks[10+k].name='Sample '+(k+1); } }
+  Object.assign(P,st.P||{}); bpm=st.bpm||bpm; P.tempo=bpm; $('bpm').value=bpm; updateDelayTime&&ctx&&updateDelayTime();
+  root=st.root||0; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=st.keyLock||null; setKeyTarget();
+  $('sxfade').value=st.sxfade||'soft'; $('squant').value=$('sxfade').value==='soft'?'cycle2':'bar';
+  scene=st.scene||0; pendScene=null; (st.tracks||[]).forEach((t,i)=>{ if(tracks[i]){ tracks[i].on=t.on; tracks[i].vol=t.vol; } });
+  const c=st.chops||{}; chopSlot=c.slot??-1; chopBars=c.bars||1; CP.pitch=c.pitch||0; chops=c.list||[]; chopPat.bars=(c.pat&&c.pat.bars)||2; chopPat.ev=(c.pat&&c.pat.ev)||{}; chopPat.on=false;
+  const kt=st.kit||{}; kitSlot=kt.slot??-1; KIT=kt.KIT||{}; kitOn=!!kt.on&&Object.keys(KIT).length>0;
+  const sg=st.song||{}; Object.assign(SONG,{init:sg.init||null,ev:sg.ev||[],len:sg.len||0,rec:false,play:false,arm:null});
+  if(ctx){ applyEcho(); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.02); if(revSend) revSend.gain.value=P.hall; }
+  refreshActive(); buildMixer(); drawSlots(); drawKit(); showKnob(); songUI(); setPlayMode(playMode); dirty=true;
+  status.innerHTML=`Set <b>${st.name}</b> geladen.`;
+}
+async function drawLib(){
+  if(!libOK){ libInfo(); return; }
+  try{
+    const sets=(await libAll('sets')).sort((a,b)=>b.created-a.created), files=(await libAll('files')).sort((a,b)=>b.created-a.created);
+    const dt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    $('libSets').innerHTML=sets.length?sets.map(s=>`<div class="lrow"><b></b><span class="lbl">${dt(s.created)}</span><button data-id="${s.id}" data-a="load">Laden</button><button data-id="${s.id}" data-a="del">Löschen</button></div>`).join(''):'<p class="lbl">Noch kein Set gespeichert.</p>';
+    [...$('libSets').querySelectorAll('.lrow b')].forEach((b,i)=>b.textContent=sets[i].name);
+    $('libFiles').innerHTML=files.length?files.map(f=>`<div class="lrow"><b></b><span class="lbl">${mmss(f.dur)} · ${f.bpm} BPM · ${Math.round(f.size/1048576)} MB</span><button data-id="${f.id}" data-a="slot">In Slot laden</button><button data-id="${f.id}" data-a="fdel">Löschen</button></div>`).join(''):'<p class="lbl">Noch nichts gespeichert – lade im Tab Samples eine Spur.</p>';
+    [...$('libFiles').querySelectorAll('.lrow b')].forEach((b,i)=>b.textContent=files[i].name+' · '+(files[i].file||''));
+    document.querySelectorAll('#tab-lib .lrow button').forEach(b=>b.onclick=async()=>{ const id=b.dataset.id, a=b.dataset.a;
+      if(a==='load'){ const s=await libGet('sets',id); if(s){ await applySet(s); showTab('play'); } }
+      if(a==='del'){ await libDel('sets',id); drawLib(); libInfo(); }
+      if(a==='slot'){ const k=SLOTS.findIndex(s=>!s.buf); const sl=await libLoadToSlot(id,k<0?0:k); if(sl) status.innerHTML=`<b>${sl.name}</b> liegt jetzt auf S${sl.k+1}.`; }
+      if(a==='fdel'){ await libDel('files',id); await libDel('pcm',id); drawLib(); libInfo(); }
+    });
+  }catch(e){ libOK=false; libInfo(); }
+}
+$('setSave').onclick=async()=>{ const name=($('setName').value||'').trim()||('Set '+stamp());
+  try{ for(const s of SLOTS) if(s.buf&&!s.fileId) s.fileId=await libSaveBuffer(s.file||s.name,s.buf,s);
+    await libPut('sets',captureSet(name)); $('setName').value=''; status.innerHTML=`Set <b></b> gespeichert.`; status.querySelector('b').textContent=name; drawLib(); libInfo(); }
+  catch(e){ libOK=false; libInfo(); status.innerHTML='Speichern ging hier nicht.'; } };
+(async()=>{ try{ const ts=(await libAll('takes')).sort((a,b)=>b.id<a.id?-1:1); ts.forEach(t=>{ t.url=URL.createObjectURL(t.blob); takes.push(t); }); drawTakes(); libInfo(); }catch(e){ libOK=false; libInfo(); } })();
+
 // ---------- Aufnahme ----------
 let rec=null, recChunks=[], recT0=0, takes=[], dl=null;
 (async()=>{ try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){ dl=null; } drawTakes(); })();
@@ -954,7 +1040,7 @@ async function recToggle(){
   rec=new MediaRecorder(recDest.stream,{mimeType:mt,audioBitsPerSecond:192000}); recChunks=[];
   rec.ondataavailable=e=>{ if(e.data&&e.data.size) recChunks.push(e.data); };
   rec.onstop=()=>{ const blob=new Blob(recChunks,{type:mt}), ext=mt.includes('mp4')?'m4a':'webm';
-    takes.unshift({blob,ext,bpm,dur:(performance.now()-recT0)/1000,url:URL.createObjectURL(blob),name:'Mor-Lam-Lofi '+stamp()}); rec=null;
+    const tk={id:'take-'+Date.now(),blob,ext,bpm,dur:(performance.now()-recT0)/1000,name:'Mor-Lam-Lofi '+stamp()}; libPut('takes',tk).then(libInfo).catch(()=>{}); tk.url=URL.createObjectURL(blob); takes.unshift(tk); rec=null;
     $('recBtn').classList.remove('on'); $('recBtn').textContent='● Rec'; drawTakes();
     status.innerHTML='Aufnahme fertig – im Tab <b>Samples</b> anhören, speichern oder als Sample laden.'; };
   rec.start(1000); recT0=performance.now(); $('recBtn').classList.add('on'); status.innerHTML='Aufnahme läuft … nochmal <b>Rec</b> tippen zum Beenden.';
@@ -967,7 +1053,7 @@ function drawTakes(){
   box.innerHTML=takes.map((t,i)=>`<div class="take"><b>${t.name} · ${Math.floor(t.dur/60)}:${String(Math.floor(t.dur%60)).padStart(2,'0')}</b><audio controls src="${t.url}"></audio>
     <button data-i="${i}" data-a="save">Speichern (.${t.ext})</button><button data-i="${i}" data-a="smp">Als Sample laden</button><button data-i="${i}" data-a="del">Löschen</button></div>`).join('');
   box.querySelectorAll('button').forEach(b=>b.onclick=async()=>{ const t=takes[+b.dataset.i], a=b.dataset.a;
-    if(a==='del'){ URL.revokeObjectURL(t.url); takes.splice(+b.dataset.i,1); drawTakes(); return; }
+    if(a==='del'){ URL.revokeObjectURL(t.url); takes.splice(+b.dataset.i,1); if(t.id) libDel('takes',t.id).then(libInfo).catch(()=>{}); drawTakes(); return; }
     if(a==='smp'){ const k=Math.max(0,SLOTS.findIndex(s=>!s.buf)); await loadFile(new File([t.blob],t.name+'.'+t.ext),k); const sl=SLOTS[k]; if(sl.buf){ sl.group=null; sl.bpm=t.bpm; sl.start=0; sl.name='Aufnahme'; tracks[10+k].name='Aufnahme'; buildGrid(); buildMixer(); drawSlots(); } return; }
     if(a==='save'){ const fn=t.name+'.'+t.ext;
       if(dl){ try{ await dl.save({filename:fn,data:t.blob}); status.innerHTML='Gespeichert: <b>'+fn+'</b>'; }
@@ -978,7 +1064,7 @@ function drawTakes(){
 
 // ---------- UI ----------
 let curTab='play', mixSel=null;
-function showTab(t){ curTab=t; if(t==='smp'){ drawSlots(); drawKit(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
+function showTab(t){ curTab=t; if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 function buildGrid(){
   const g=$('grid'); g.innerHTML='';

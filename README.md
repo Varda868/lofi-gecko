@@ -9,8 +9,10 @@
 - Pads: Tippen = an/aus zum nächsten Takt, Halten = sofort, solange gedrückt
 - Mixer (Solo, Lautstärke), FX mit XY-Feld (Filter/Echo), Gate, Echo-Wurf, Bandstopp
 - Samples: eigene Spuren (z. B. aus einem Stem-Trenner) laden, als Loop im Takt, Tempo- und Tonart-Erkennung, „Begleitung anpassen“
-- Vocal-Chops (½–2 Takte, Muster-Loop), Drum-Kit aus echten Schlägen des Songs, Synth-Stimme (aaa/ooo) aus der Gesangsmelodie
+- Drum-Kit aus echten Schlägen des Songs, Synth-Stimme (aaa/ooo) aus der Gesangsmelodie
+- Vocal-Chops als Phrasen (½–2 Takte), tiefer stimmbar, mit Muster-Loop
 - Song-Modus (Performance aufnehmen und abspielen), Audio-Aufnahme
+- Archiv: geladene Spuren, Sets (kompletter Zustand) und Aufnahmen bleiben dauerhaft im Gerät (IndexedDB)
 
 Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben nur im eigenen Browser.
 
