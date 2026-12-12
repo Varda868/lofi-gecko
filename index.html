@@ -28,6 +28,11 @@
   .lbl{color:var(--dim);font-size:13px}
   #top{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
   #top h1{font-size:16px;margin:0;font-weight:600;flex:1}
+  #undoBtn{min-width:40px;padding-left:0;padding-right:0;font-size:18px}
+  #undoBtn:disabled{opacity:.35}
+  @media(max-width:420px){#top{gap:8px}#top h1{display:none}#topInfo{flex:1;min-width:0}#play{min-width:84px}}
+  #playBar2{flex-wrap:nowrap}#playBar2 button{padding-left:10px;padding-right:10px;white-space:nowrap}
+  #rsBtn.on,#rsBtn2.on{background:#ff5a5a;color:#2a0606;border-color:#ff5a5a}
   #play{background:var(--on);color:#06210f;border-color:var(--on);font-weight:700;min-width:96px}
   #play.stop{background:#ff5a5a;border-color:#ff5a5a;color:#2a0606}
   #recBtn{min-width:70px;border-color:#ff5a5a;color:#ff8a8a;font-weight:700;font-variant-numeric:tabular-nums}
@@ -129,6 +134,7 @@
 <header id="top">
   <h1>Mor-Lam-Lofi</h1>
   <span id="topInfo"></span>
+  <button id="undoBtn" aria-label="Rückgängig" title="Rückgängig" disabled>↶</button>
   <button id="recBtn" aria-label="Aufnahme">● Rec</button>
   <button id="play">▶ Start</button>
 </header>
@@ -137,8 +143,8 @@
     <div class="bar">
       <button class="scene" data-s="0">A</button><button class="scene" data-s="1">B</button><button class="scene" data-s="2">C</button><button class="scene" data-s="3">D</button>
     </div>
-    <div class="bar" style="padding-top:0"><span class="seg"><button id="mPads" class="sel">Pads</button><button id="mChops">Chops</button></span>
-      <button id="songRec">● Song</button><button id="songPlay">▶ Song</button><span class="lbl" id="songInfo"></span></div>
+    <div class="bar" id="playBar2" style="padding-top:0"><span class="seg"><button id="mPads" class="sel">Pads</button><button id="mChops">Chops</button></span>
+      <button id="rsBtn" title="Resample: nächste Takte auf einen freien Slot aufnehmen">⤓ Slot</button><button id="songRec">● Song</button><button id="songPlay">▶ Song</button><span class="lbl" id="songInfo"></span></div>
     <div id="chopBar"></div>
     <div id="grid"></div>
   </section>
@@ -155,6 +161,7 @@
   <section class="tab" id="tab-smp">
     <div class="bar"><label class="filebtn">Spuren laden<input type="file" id="smpFiles" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple hidden></label>
       <span class="lbl">Bis zu 4 Dateien, z. B. Gesang, Drums, Bass, Rest aus einem Spuren-Trenner.</span></div>
+    <div class="bar" style="padding-top:0"><button id="rsBtn2">⤓ Resample</button><select id="rsBars" aria-label="Resample-Länge"><option value="1">1 Takt</option><option value="2" selected>2 Takte</option><option value="4">4 Takte</option></select><span class="lbl">Nimmt ab dem nächsten Takt alles auf, was gerade läuft (mit Effekten), und legt es als Loop auf einen freien Slot.</span></div>
     <div id="slots"></div>
     <div class="bar" style="padding-bottom:0"><b>Drum-Kit aus dem Song</b><span class="lbl">Schneidet einzelne Schläge aus einer Drumspur und spielt damit Kick, Snare und Hi-Hat.</span></div>
     <div id="kitBox" style="padding:0 12px 6px"></div>
@@ -524,7 +531,7 @@ function scheduleStep(s,t){
     if(tr.deg) n=degToSemi(n);
     const vt=a.type||tr.type; if(vt==='kick') pumpAt(ts); if(kitOn&&KITMAP[vt]&&KIT[KITMAP[vt]]) playKit(KITMAP[vt],ts,v*tr.vol); else VOICES[vt](ts,v*tr.vol,n,len);
   });
-  chopStep(t,gi,s); songStep(s,t,gi); applyVinyl();
+  chopStep(t,gi,s); songStep(s,t,gi); applyVinyl(); if(s===0&&RS.arm) rsBegin(t);
   uiQueue.push({s,t,b:Math.max(0,bar)});
 }
 function tick(){
@@ -613,16 +620,42 @@ const SR_S=24000; // Samples werden zu Mono mit 24 kHz umgerechnet: spart Speich
 const SLOTS=[0,1,2,3].map(k=>({k,buf:null,name:'',dur:0,start:0,len:2,bpm:120,src:null,srcG:null,peaks:null,onset:null,group:null,mode:'orig',contour:null,cKey:'',synth:[]}));
 let keyLock=null;
 const rateOf=sl=>bpm/sl.bpm, loopSec=sl=>sl.len*4*60/sl.bpm;
+// Tonhöhe halten: Ausschnitt per WSOLA auf das App-Tempo gedehnt (sonst wie Platte: schneller = höher)
+const keepOn=sl=>sl.keep!==false&&Math.abs(rateOf(sl)-1)>0.005, pitchRate=sl=>keepOn(sl)?1:rateOf(sl);
+function stretchKey(sl){ return [sl.start.toFixed(3),sl.len,sl.bpm,bpm.toFixed(2)].join('|'); }
+function wsola(x,a,n,L){ // x: Quelle, a: Startindex, n: Länge Eingang, L: Länge Ausgang
+  const N=1024, Hs=512, D=192, Ha=n/L*Hs, out=new Float32Array(L+N), w=new Float32Array(N);
+  for(let i=0;i<N;i++) w[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  const X=i=>{ const j=a+i; return j>=0&&j<x.length?x[j]:0; };
+  let prev=-1;
+  for(let k=0;k*Hs<L;k++){
+    const nom=Math.round(k*Ha); let best=nom;
+    if(prev>=0){ const tgt=prev+Hs; let bv=-1e9;
+      for(let d=-D;d<=D;d+=2){ const c0=nom+d; let s=0; for(let i=0;i<N;i+=4) s+=X(c0+i)*X(tgt+i); if(s>bv){ bv=s; best=c0; } } }
+    const o=k*Hs; for(let i=0;i<N;i++) out[o+i]+=X(best+i)*w[i];
+    prev=best;
+  }
+  return out.subarray(0,L);
+}
+function prepStretch(sl){
+  if(!ctx||!sl.buf||!keepOn(sl)){ sl.st=null; return; } const key=stretchKey(sl); if(sl.st&&sl.st.key===key) return;
+  if(sl._stT) clearTimeout(sl._stT);
+  sl._stT=setTimeout(()=>{ sl._stT=0; if(!sl.buf||!keepOn(sl)||stretchKey(sl)!==key) return;
+    const d=sl.buf.getChannelData(0), a=Math.round(sl.start*SR_S), n=Math.round(loopSec(sl)*SR_S), L=Math.round(n/rateOf(sl));
+    const y=wsola(d,a,n,L), b=ctx.createBuffer(1,L,SR_S); b.copyToChannel(y,0); sl.st={key,buf:b}; },30);
+}
+function prepAll(){ SLOTS.forEach(prepStretch); }
 function stopSrc(sl,t){ (sl.synth||[]).forEach(([o,g])=>{ try{ g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0,t,0.02); o.stop(t+0.1); }catch(e){} }); sl.synth=[]; if(!sl.src) return; try{ sl.srcG.gain.cancelScheduledValues(t); sl.srcG.gain.setTargetAtTime(0,t,0.01); sl.src.stop(t+0.06); }catch(e){} sl.src=null; }
 function startSrc(sl,tr,t,frac){
   const ls=loopSec(sl), off=sl.start+frac*ls, rem=ls*(1-frac); if(rem<0.05||off>=sl.dur) return;
   if(sl.mode!=='orig') synthVoice(sl,tr,t,off,rem);
   if(sl.mode==='synth'){ sl.src={stop(){}}; sl.srcG=null; const d=rem/rateOf(sl); setTimeout(()=>{},0); sl.synthEnd=t+d; return; }
-  const src=ctx.createBufferSource(); src.buffer=sl.buf; src.playbackRate.value=rateOf(sl);
+  const st=keepOn(sl)&&sl.st&&sl.st.key===stretchKey(sl)?sl.st.buf:null; if(keepOn(sl)&&!st) prepStretch(sl);
+  const src=ctx.createBufferSource(); src.buffer=st||sl.buf; src.playbackRate.value=st?1:rateOf(sl);
   const g=ctx.createGain(), outDur=rem/rateOf(sl); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(tr.vol,t+0.008);
   g.gain.setValueAtTime(tr.vol,Math.max(t+0.01,t+outDur-0.012)); g.gain.linearRampToValueAtTime(0,t+outDur);
   src.connect(g); g.connect(filt); sendTo(g,0.15);
-  src.start(t,off,rem); src.stop(t+outDur+0.02); sl.src=src; sl.srcG=g;
+  if(st) src.start(t,frac*st.duration,outDur); else src.start(t,off,rem); src.stop(t+outDur+0.02); sl.src=src; sl.srcG=g;
   src.onended=()=>{ if(sl.src===src) sl.src=null; };
 }
 function loopStep(tr,i,s,t,gi){
@@ -682,7 +715,7 @@ function shortName(nm){ const r=roleOf(nm); return shortTitle(nm)+(r?' · '+ROLE
 function installBuffer(k,buf,nm,meta){
   const sl=SLOTS[k]; if(sl.src&&ctx) stopSrc(sl,ctx.currentTime); const low=nm.toLowerCase();
     sl.buf=buf; sl.dur=buf.duration; sl.role=roleOf(nm); sl.name=(meta&&meta.label)||shortName(nm);
-    sl.file=nm; analyse(sl); if(meta&&meta.bpm) sl.bpm=meta.bpm;
+    sl.file=nm; sl.st=null; analyse(sl); if(meta&&meta.bpm) sl.bpm=meta.bpm;
     const mate=SLOTS.find(o=>o!==sl&&o.buf&&Math.abs(o.dur-sl.dur)<0.06);   // gleiche Länge = Spuren desselben Songs
     if(mate){ if(mate.group===null) mate.group=mate.k; sl.group=mate.group; sl.start=mate.start; sl.len=mate.len; sl.bpm=mate.bpm; }
     else { sl.group=null; sl.start=snap(sl,Math.min(sl.dur*0.3,60)); sl.len=2; }
@@ -704,6 +737,7 @@ function drawSlots(){
    <div class="srow2"><button data-k="${sl.k}" data-a="m1">− 1 Schlag</button><button data-k="${sl.k}" data-a="p1">+ 1 Schlag</button>
      <select data-k="${sl.k}" data-a="len">${[1,2,4,8].map(n=>`<option value="${n}"${n===sl.len?' selected':''}>${n} Takt${n>1?'e':''}</option>`).join('')}</select></div>
    <div class="srow2"><span class="lbl">Klang</span><select data-k="${sl.k}" data-a="mode"><option value="orig"${sl.mode==='orig'?' selected':''}>Original</option><option value="synth"${sl.mode==='synth'?' selected':''}>Synth-Stimme (aaa/ooo)</option><option value="both"${sl.mode==='both'?' selected':''}>Beides</option></select></div>
+   <div class="srow2"><span class="lbl">Tempo</span><select data-k="${sl.k}" data-a="keep"><option value="1"${sl.keep!==false?' selected':''}>Tonhöhe halten</option><option value="0"${sl.keep===false?' selected':''}>wie Platte (Tonhöhe mit)</option></select></div>
    <details><summary class="sinfo" style="cursor:pointer;min-height:36px;display:flex;align-items:center">${sl.bpm} BPM · Wiedergabe ${Math.round(rateOf(sl)*100)} % · Tempo stimmt nicht?</summary>
      <div class="srow2"><button data-k="${sl.k}" data-a="tap">Tempo tippen</button><button data-k="${sl.k}" data-a="half">÷2</button><button data-k="${sl.k}" data-a="dbl">×2</button><input type="number" inputmode="decimal" step="0.1" min="40" max="240" value="${sl.bpm}" data-k="${sl.k}" data-a="bpm" aria-label="Original-Tempo"></div></details>
    <div class="srow2"><button data-k="${sl.k}" data-a="prev">▶ Vorhören</button><button data-k="${sl.k}" data-a="key">Begleitung anpassen</button><button data-k="${sl.k}" data-a="del">Entfernen</button></div></div>`).join('');
@@ -722,6 +756,7 @@ function drawSlots(){
   document.querySelectorAll('#slots [data-a]').forEach(el=>{ const sl=SLOTS[+el.dataset.k], a=el.dataset.a, beat=()=>60/sl.bpm;
     if(a==='start') el.onchange=e=>setSlot(sl,{start:snap(sl,e.target.value/1000*sl.dur)});
     else if(a==='len') el.onchange=e=>setSlot(sl,{len:+e.target.value});
+    else if(a==='keep') el.onchange=e=>setSlot(sl,{keep:e.target.value==='1'});
     else if(a==='bpm'){ const ok=e=>{ const v=parseFloat(String(e.target.value).replace(',','.')); if(v>=40&&v<=240&&Math.abs(v-sl.bpm)>0.01) setSlot(sl,{bpm:Math.round(v*10)/10}); };
       el.onchange=ok; el.onkeydown=e=>{ if(e.key==='Enter'){ ok(e); e.target.blur(); } }; }
     else if(a==='mode') el.onchange=e=>{ sl.mode=e.target.value; if(sl.src&&ctx) stopSrc(sl,ctx.currentTime);
@@ -745,9 +780,9 @@ let prevSrc=null, taps=[];
 async function preview(sl){
   if(!ctx) initAudio(); if(ctx.state!=='running') await ctx.resume();
   if(prevSrc){ try{prevSrc.stop();}catch(e){} prevSrc=null; stopSrc(sl,ctx.currentTime); return; }
-  const s=ctx.createBufferSource(); s.buffer=sl.buf; s.playbackRate.value=rateOf(sl); const ls=loopSec(sl);
+  prepStretch(sl); const st=keepOn(sl)&&sl.st&&sl.st.key===stretchKey(sl)?sl.st.buf:null; const s=ctx.createBufferSource(); s.buffer=st||sl.buf; s.playbackRate.value=st?1:rateOf(sl); const ls=loopSec(sl);
   if(sl.mode!=='synth') s.connect(filt); if(sl.mode!=='orig') synthVoice(sl,{vol:1},ctx.currentTime+0.02,sl.start,ls);
-  s.start(ctx.currentTime+0.02,sl.start,ls); prevSrc=s; s.onended=()=>{ if(prevSrc===s) prevSrc=null; };
+  if(st) s.start(ctx.currentTime+0.02); else s.start(ctx.currentTime+0.02,sl.start,ls); prevSrc=s; s.onended=()=>{ if(prevSrc===s) prevSrc=null; };
   status.innerHTML=`Vorhören: <b>${sl.name}</b>, ${sl.len} Takt${sl.len>1?'e':''} im App-Tempo (nochmal tippen = Stopp)`;
 }
 // Tonart: Spektrum-Spitzen sammeln, Stimmungs-Abweichung und Grundton bestimmen (Krumhansl-Profile)
@@ -796,7 +831,7 @@ function synthVoice(sl,tr,t,off,rem){
     const pts=r.pts.filter(p=>p.t>=rel&&p.t<rel+rem); if(pts.length<3) return;
     const t0=t+(pts[0].t-rel)/rate, dur=(pts[pts.length-1].t-pts[0].t+hopT)/rate; if(dur<0.06) return;
     const o=ctx.createOscillator(); o.type='sawtooth';
-    o.frequency.setValueCurveAtTime(Float32Array.from(pts,p=>p.f*rate),t0,dur);
+    o.frequency.setValueCurveAtTime(Float32Array.from(pts,p=>p.f*pitchRate(sl)),t0,dur);
     const out=ctx.createGain(); out.gain.setValueAtTime(0,t0);
     out.gain.setValueCurveAtTime(Float32Array.from(pts,(p,i)=>Math.min(1,p.a*1.4)*tr.vol*0.42*(i===0||i===pts.length-1?0.3:1)),t0,dur);
     const VW=pts[0].f>280?VOWELS_F:VOWELS_M, vw=(vi++%2)?'o':'a';
@@ -809,7 +844,7 @@ function synthVoice(sl,tr,t,off,rem){
 function applyKeyLock(){
   if(!keyLock) return; const sl=SLOTS[keyLock.k]; if(!sl.buf){ keyLock=null; return; }
   const cs=chopSlot>=0?SLOTS[chopSlot]:null, sameSong=cs&&cs.buf&&(keyLock.k===chopSlot||(cs.group!==null&&cs.group===sl.group));
-  const total=keyLock.cents+1200*Math.log2(rateOf(sl))+(playMode==='chops'&&sameSong?CP.pitch*100:0); let r=Math.round(total/100); P.tune=Math.round(total-r*100); r=((r%12)+12)%12; if(r>6) r-=12;
+  const total=keyLock.cents+1200*Math.log2(pitchRate(sl))+(playMode==='chops'&&sameSong?CP.pitch*100:0); let r=Math.round(total/100); P.tune=Math.round(total-r*100); r=((r%12)+12)%12; if(r>6) r-=12;
   root=r; $('root').value=String(r); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; setKeyTarget();
 }
 function matchKey(sl){
@@ -817,7 +852,7 @@ function matchKey(sl){
   keyLock={k:sl.k,cents:k.cents}; applyKeyLock();
   status.innerHTML=`<b>${sl.name}</b>: ${k.name}, Stimmung ${k.off>=0?'+':''}${k.off} Cent. Bass, Akkorde, Phin und Stimmen spielen jetzt in <b>${$('root').selectedOptions[0].text}-Moll</b> (${P.tune>=0?'+':''}${P.tune} Cent) – passend zur Wiedergabe-Geschwindigkeit.`;
 }
-function tempoChanged(){ applyKeyLock(); if(curTab==='smp') drawSlots(); }
+function tempoChanged(){ applyKeyLock(); prepAll(); if(curTab==='smp') drawSlots(); }
 
 // ---------- gemeinsame Helfer für Ausschnitte ----------
 function playSlice(buf,off,dur,t,gain,rate,send){
@@ -1019,13 +1054,13 @@ async function libInfo(){
 function captureSet(name){
   return {id:'set-'+Date.now(),name,created:Date.now(),bpm,root,tune:P.tune,keyLock,P:{...P},scene,sxfade:$('sxfade').value,
     tracks:tracks.map(t=>({on:t.on,vol:t.vol})),
-    slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group}:null),
+    slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false}:null),
     chops:{slot:chopSlot,bars:chopBars,pitch:CP.pitch,list:chops,pat:{bars:chopPat.bars,ev:chopPat.ev}},
     kit:{slot:kitSlot,on:kitOn,KIT}, song:{init:SONG.init,ev:SONG.ev,len:SONG.len}};
 }
 async function applySet(st){
   if(playing) stop(); status.innerHTML=`Lade Set <b>${st.name}</b> …`;
-  for(let k=0;k<4;k++){ const s=st.slots[k]; if(s&&s.fileId){ const sl=await libLoadToSlot(s.fileId,k); if(sl) Object.assign(sl,{start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,cKey:''}); }
+  for(let k=0;k<4;k++){ const s=st.slots[k]; if(s&&s.fileId){ const sl=await libLoadToSlot(s.fileId,k); if(sl) Object.assign(sl,{start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,cKey:''}); }
     else if(SLOTS[k].buf){ Object.assign(SLOTS[k],{buf:null,name:'',group:null}); tracks[10+k].name='Sample '+(k+1); } }
   Object.assign(P,st.P||{}); P.speed=P.speed||1; bpm=(P.tempo||st.bpm||78)*P.speed; $('bpm').value=bpm; updateDelayTime&&ctx&&updateDelayTime();
   root=st.root||0; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=st.keyLock||null; setKeyTarget();
@@ -1036,7 +1071,7 @@ async function applySet(st){
   const sg=st.song||{}; Object.assign(SONG,{init:sg.init||null,ev:sg.ev||[],len:sg.len||0,rec:false,play:false,arm:null});
   if(ctx){ applyEcho(); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.02); if(revSend) revSend.gain.value=P.hall; applyCrunch(); applyWarm(); }
   refreshActive(); buildMixer(); drawSlots(); drawKit(); showKnob(); songUI(); setPlayMode(playMode); dirty=true;
-  status.innerHTML=`Set <b>${st.name}</b> geladen.`;
+  prepAll(); status.innerHTML=`Set <b>${st.name}</b> geladen.`;
 }
 async function drawLib(){
   if(!libOK){ libInfo(); return; }
@@ -1243,6 +1278,63 @@ $('play').onclick=()=>{ playing?stop():start(); };
 $('root').onchange=e=>{ root=+e.target.value; keyLock=null; setKeyTarget(); e.target.blur(); };
 $('tune').oninput=e=>{ P.tune=+e.target.value; keyLock=null; $('tuneV').textContent=P.tune+' Cent'; setKeyTarget(); };
 $('sxfade').onchange=e=>{ $('squant').value=e.target.value==='soft'?'cycle2':'bar'; e.target.blur(); };
+
+
+// ---------- Rückgängig: leichter Zustand (ohne Audiodaten) nach jeder Bedienung, max. 50 Schritte ----------
+const UNDO=[]; let undoBusy=false, ptrDown=0, lastUser=0;
+function uiSnap(){ const {cutoff,echo,...p}=P;
+  return JSON.stringify({tr:tracks.map(t=>[t.on,t.vol]),scene,p,root,keyLock,chops,chopBars,cp:CP.pitch,pat:chopPat.ev,pb:chopPat.bars,KIT,kitOn,kitSlot,chopSlot,
+    sl:SLOTS.map(s=>s.buf?[s.start,s.len,s.bpm,s.mode,s.group,s.keep!==false,s.name]:null)}); }
+function undoCheck(){ if(undoBusy||ptrDown>0||pending.size||releaseAtBar.size||pendScene!==null) return;
+  const s=uiSnap(); if(UNDO[UNDO.length-1]!==s){ UNDO.push(s); if(UNDO.length>51) UNDO.shift(); } $('undoBtn').disabled=UNDO.length<2; }
+function undo(){ if(UNDO.length<2) return; undoBusy=true; UNDO.pop(); const s=JSON.parse(UNDO[UNDO.length-1]);
+  s.tr.forEach(([on,vol],i)=>{ if(tracks[i]){ tracks[i].on=on; tracks[i].vol=vol; } }); scene=s.scene; pendScene=null; pending.clear();
+  Object.assign(P,s.p); bpm=P.tempo*P.speed; $('bpm').value=Math.round(bpm); if(ctx){ updateDelayTime(); applyEcho(); if(revSend) revSend.gain.value=P.hall; applyCrunch(); applyWarm(); }
+  root=s.root; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=s.keyLock;
+  chops=s.chops; chopBars=s.chopBars; CP.pitch=s.cp; chopPat.ev=s.pat; chopPat.bars=s.pb; KIT=s.KIT; kitOn=s.kitOn; kitSlot=s.kitSlot; chopSlot=s.chopSlot;
+  s.sl.forEach((v,k)=>{ const sl=SLOTS[k]; if(!v||!sl.buf) return; const [start,len,b,mode,group,keep,name]=v; const ch=sl.start!==start||sl.len!==len||sl.bpm!==b||sl.keep!==keep||sl.mode!==mode;
+    Object.assign(sl,{start,len,bpm:b,mode,group,keep,name}); tracks[10+k].name=name; if(ch&&sl.src&&ctx) stopSrc(sl,ctx.currentTime); });
+  setKeyTarget(); prepAll(); refreshActive(); buildMixer(); drawSlots(); drawKit(); showKnob(); setPlayMode(playMode); dirty=true;
+  $('undoBtn').disabled=UNDO.length<2; status.innerHTML='Rückgängig gemacht.'; setTimeout(()=>undoBusy=false,50); }
+$('undoBtn').onclick=e=>{ e.stopPropagation(); undo(); };
+document.addEventListener('pointerdown',()=>{ ptrDown++; lastUser=performance.now(); },true);
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{ ptrDown=Math.max(0,ptrDown-1); lastUser=performance.now(); },true));
+['change','keyup'].forEach(ev=>document.addEventListener(ev,()=>lastUser=performance.now(),true));
+setInterval(()=>{ if(performance.now()-lastUser<4000) undoCheck(); },300);
+
+// ---------- Resample: Ausgabe ab dem nächsten Takt taktgenau auf einen freien Slot ----------
+const RS={arm:false,on:false,k:-1,bars:2,sp:null,mk:null,chunks:[],got:0,need:0,found:false};
+function rsArm(){
+  const k=SLOTS.findIndex(s=>!s.buf); if(k<0){ status.innerHTML='Alle 4 Slots sind belegt – erst im Tab Samples einen Slot <b>Entfernen</b>.'; return; }
+  if(RS.arm||RS.on){ RS.arm=false; rsStop(); status.innerHTML='Resample abgebrochen.'; rsUI(); return; }
+  if(!playing){ status.innerHTML='Erst <b>Start</b> – Resample nimmt auf, was gerade läuft.'; return; }
+  RS.k=k; RS.bars=+$('rsBars').value; RS.arm=true; rsUI(); status.innerHTML=`Resample startet zum nächsten Takt: ${RS.bars} Takt${RS.bars>1?'e':''} auf Slot ${k+1} …`;
+}
+function rsBegin(t){
+  RS.arm=false; RS.on=true; RS.chunks=[]; RS.got=0; RS.found=false; RS.bpm=bpm; RS.need=Math.round(RS.bars*4*60/bpm*ctx.sampleRate);
+  // Markierungs-Kanal: ein Impuls genau am Taktanfang macht die Aufnahme unabhängig von der Puffer-Verzögerung taktgenau
+  const mg=ctx.createChannelMerger(2), cs=ctx.createConstantSource(); cs.offset.value=0; cs.offset.setValueAtTime(1,t); cs.offset.setValueAtTime(0,t+0.005); cs.start(); cs.stop(t+RS.bars*4*60/bpm+2);
+  const sp=ctx.createScriptProcessor(4096,2,1), mute=ctx.createGain(); mute.gain.value=0;
+  master.connect(mg,0,0); cs.connect(mg,0,1); mg.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+  sp.onaudioprocess=e=>{ if(!RS.on) return; const a=e.inputBuffer.getChannelData(0), m=e.inputBuffer.getChannelData(1); let i0=0;
+    if(!RS.found){ i0=-1; for(let i=0;i<m.length;i++) if(m[i]>0.5){ i0=i; break; } if(i0<0) return; RS.found=true; }
+    const n=Math.min(a.length-i0,RS.need-RS.got); if(n>0){ RS.chunks.push(a.slice(i0,i0+n)); RS.got+=n; }
+    if(RS.got>=RS.need) rsFinish(); };
+  RS.sp=sp; RS.mk=[mg,cs,mute]; rsUI();
+}
+function rsStop(){ RS.on=false; try{ master.disconnect(RS.mk[0]); RS.sp.disconnect(); RS.mk.forEach(n=>n.disconnect()); }catch(e){} RS.sp=null; RS.mk=null; }
+async function rsFinish(){
+  rsStop(); rsUI(); const L=RS.got, raw=new Float32Array(L); let o=0; for(const c of RS.chunks){ raw.set(c,o); o+=c.length; } RS.chunks=[];
+  const src=ctx.createBuffer(1,L,ctx.sampleRate); src.copyToChannel(raw,0);
+  const oc=new OfflineAudioContext(1,Math.ceil(L/ctx.sampleRate*SR_S),SR_S), s=oc.createBufferSource(); s.buffer=src; s.connect(oc.destination); s.start();
+  const buf=await oc.startRendering(); if(SLOTS[RS.k].buf){ status.innerHTML='Slot wurde inzwischen belegt – Resample verworfen.'; return; }
+  const n=1+SLOTS.filter(x=>x.buf&&/^Resample/.test(x.name)).length, nm='Resample '+n;
+  const sl=installBuffer(RS.k,buf,nm); Object.assign(sl,{group:null,start:0,len:RS.bars,bpm:Math.round(RS.bpm*100)/100});
+  sl.fileId=await libSaveBuffer(nm+' '+stamp(),buf,sl); drawSlots(); prepAll();
+  status.innerHTML=`<b>${sl.name}</b> liegt auf Slot ${RS.k+1} (${RS.bars} Takt${RS.bars>1?'e':''}). Pad <b>S${RS.k+1}</b> schaltet den Loop – jetzt z. B. die anderen Spuren stummschalten und darüber weiterbauen.`;
+}
+function rsUI(){ ['rsBtn','rsBtn2'].forEach(id=>{ const b=$(id); if(!b) return; b.classList.toggle('on',RS.arm||RS.on); b.textContent=RS.on?'● nimmt auf …':RS.arm?'⤓ wartet …':(id==='rsBtn'?'⤓ Slot':'⤓ Resample'); }); }
+$('rsBtn').onclick=rsArm; $('rsBtn2').onclick=rsArm;
 
 drawSlots(); buildGrid(); buildMixer(); showTab('play'); songUI(); refreshActive(); showKnob(); requestAnimationFrame(render);
 }
