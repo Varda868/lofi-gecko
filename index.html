@@ -278,6 +278,7 @@ function initAudio(){
   filt=ctx.createBiquadFilter(); filt.type='lowpass'; filt.Q.value=3; filt.frequency.value=P.cutoff;
   comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4;
   master=ctx.createGain(); master.gain.value=P.master;
+  rainBus=ctx.createGain(); rainBus.gain.value=0; RAIN.on=false; RAIN.until=0;
   try{ recDest=ctx.createMediaStreamDestination(); master.connect(recDest); }catch(e){ recDest=null; }
   wob=ctx.createDelay(0.05); wob.delayTime.value=0.006;
   // Kette: Filter → Wärme (Kipp-EQ) → Pumpen → Crunch (Sättigung + Bitreduktion) → Bandleiern → Kompressor
@@ -312,11 +313,20 @@ function updateDelayTime(){ if(dly) dly.delayTime.setTargetAtTime(Math.min(1.9,(
 function applyEcho(){ if(!echoSend) return; echoSend.gain.setTargetAtTime(P.echo,ctx.currentTime,0.03); dlyFb.gain.setTargetAtTime(0.15+0.6*P.echo,ctx.currentTime,0.03); }
 function env(g,t,peak,dec,att=0.002){ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002),t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+att+dec); }
 function tone(t,type,freq,v,dur){ const o=ctx.createOscillator(); o.type=type; o.frequency.value=freq; const g=ctx.createGain(); env(g,t,v,dur); o.connect(g); g.connect(filt); o.start(t); o.stop(t+dur+0.05); }
-function noise(t,v,dur,type,freq,Q=1,send=0){
+// Regen blendet weich ein (ca. 4 s) und aus (ca. 6 s); beim Ausblenden regnet es weiter, bis es leise ist
+let rainBus=null; const RAIN={on:false,until:0,IN:4,OUT:6};
+function rainStep(tr,i,s,t){
+  if(!rainBus) return; const want=tr.on&&!(solo.size&&!solo.has(i));
+  if(want!==RAIN.on){ RAIN.on=want; const g=rainBus.gain, cur=g.value; g.cancelScheduledValues(t); g.setValueAtTime(cur,t);
+    const F=want?RAIN.IN*(1-cur):RAIN.OUT*cur; g.linearRampToValueAtTime(want?1:0,t+Math.max(0.05,F)); RAIN.until=want?Infinity:t+F+0.1;
+    if(want&&s!==0) VOICES.rain(t,tr.vol,0,0,(16-s)/16); }
+  if(s===0&&(RAIN.on||t<RAIN.until)) VOICES.rain(t,tr.vol);
+}
+function noise(t,v,dur,type,freq,Q=1,send=0,dest=null){
   const s=ctx.createBufferSource(); s.buffer=noiseBuf;
   const f=ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=Q;
   const g=ctx.createGain(); env(g,t,v,dur);
-  s.connect(f); f.connect(g); g.connect(filt); if(send) sendTo(g,send);
+  s.connect(f); f.connect(g); g.connect(dest||filt); if(send) sendTo(g,send);
   s.start(t,Math.random()*0.5); s.stop(t+dur+0.05);
 }
 function singer(t,v,ph,base,VW,vib,lvl){ if(v<0.01) return; const sd=60/bpm/4;
@@ -404,12 +414,12 @@ const VOICES={
       o2.connect(f2); f2.connect(g2); g2.connect(filt); o2.start(t2); o2.stop(t2+0.1); } },
   lam(t,v,id){ singer(t,v,PHRASES_F[id]||PHRASES_F[0],440,VOWELS_F,0.014,0.5); },
   lamM(t,v,id){ singer(t,v,PHRASES_M[id]||PHRASES_M[0],220,VOWELS_M,0.009,0.62); },
-  rain(t,v){ // ein Takt Regen: gefiltertes Rauschen + zufällige Tropfen, überlappend für nahtlosen Übergang
-    const d=16*60/bpm/4+0.25, s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  rain(t,v,_n,_l,fr){ // ein Takt Regen: gefiltertes Rauschen + zufällige Tropfen, überlappend für nahtlosen Übergang
+    const d=(fr||1)*16*60/bpm/4+0.25, s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
     const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=500; const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5500;
     const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(v*0.05,t+0.2); g.gain.setValueAtTime(v*0.05,t+d-0.25); g.gain.linearRampToValueAtTime(0.0001,t+d);
-    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(filt); s.start(t,Math.random()*0.5); s.stop(t+d+0.05);
-    const n=Math.floor(d*14); for(let i=0;i<n;i++) noise(t+Math.random()*(d-0.1),v*(0.01+Math.random()*0.03),0.006+Math.random()*0.01,'bandpass',1800+Math.random()*4500,4); },
+    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(rainBus||filt); s.start(t,Math.random()*0.5); s.stop(t+d+0.05);
+    const n=Math.floor(d*14); for(let i=0;i<n;i++) noise(t+Math.random()*(d-0.1),v*(0.01+Math.random()*0.03),0.006+Math.random()*0.01,'bandpass',1800+Math.random()*4500,4,0,rainBus); },
   lofisnare(t,v){ noise(t,v*0.32,0.13,'bandpass',1700,0.9); tone(t,'triangle',190,v*0.22,0.07); noise(t,v*0.08,0.02,'highpass',5000); },
   lofichord(t,v,n,len){ const dur=Math.max(0.3,len*60/bpm/4), fr=hz(220,n);
     const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1100; lp.Q.value=0.5;
@@ -525,6 +535,7 @@ function scheduleStep(s,t){
   const sd=60/bpm/4, ts=t+(s%2?P.swing*sd:0), gi=Math.max(0,bar)*16+s;
   tracks.forEach((tr,i)=>{
     if(tr.type==='loop'){ loopStep(tr,i,s,t,gi); return; }
+    if(tr.type==='rain'){ rainStep(tr,i,s,t); return; }
     if(!tr.on||(solo.size&&!solo.has(i))) return; const a=active[i]; const k=gi%a.pat.length; const c=a.pat[k]; if(c==='.') return;
     const v=c==='x'?1:0.45; const nt=a.notes&&a.notes[k]; let n=0,len=1;
     if(Array.isArray(nt)){ n=nt[0]; len=nt[1]; } else if(typeof nt==='number') n=nt;
@@ -547,7 +558,7 @@ async function start(){
   const b=$('play'); b.textContent='■ Stop'; b.classList.add('stop');
   try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
 }
-function stop(){
+function stop(){ if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
   if(transOn&&ctx){ transOn=false; filt.frequency.cancelScheduledValues(ctx.currentTime); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.05); applyEcho(); } keyCents=keyTarget;
   SLOTS.forEach(sl=>stopSrc(sl,ctx?ctx.currentTime:0));
   playing=false; clearInterval(timer); uiQueue.length=0; uiStep=-1;
