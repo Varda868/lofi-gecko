@@ -1046,6 +1046,18 @@ async function libLoadToSlot(id,k){
   const i16=new Int16Array(p.data), buf=ctx.createBuffer(1,i16.length,SR_S), d=buf.getChannelData(0); for(let i=0;i<i16.length;i++) d[i]=i16[i]/32768;
   const sl=installBuffer(k,buf,m.file||m.name,m); sl.fileId=id; return sl;
 }
+// Probehören im Archiv: 10 s ab etwa einem Drittel (kurze Loops ganz), nochmal tippen = Stopp
+let hearSrc=null, hearBtn=null;
+function hearStop(){ if(hearSrc){ try{ hearSrc.g.gain.setTargetAtTime(0,ctx.currentTime,0.03); hearSrc.s.stop(ctx.currentTime+0.15); }catch(e){} hearSrc=null; } if(hearBtn){ hearBtn.textContent='▶'; hearBtn=null; } }
+async function libHear(id,btn){
+  if(!ctx) initAudio(); if(ctx.state!=='running') await ctx.resume();
+  const same=hearBtn===btn; hearStop(); if(same) return;
+  const p=await libGet('pcm',id); if(!p) return; const i16=new Int16Array(p.data), n=i16.length, D=10*SR_S;
+  const a=n>D*1.5?Math.floor(n/3):0, m=Math.min(D,n-a), buf=ctx.createBuffer(1,m,SR_S), d=buf.getChannelData(0); for(let i=0;i<m;i++) d[i]=i16[a+i]/32768;
+  const s=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime; s.buffer=buf; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.9,t+0.02);
+  g.gain.setValueAtTime(0.9,t+Math.max(0.03,m/SR_S-0.3)); g.gain.linearRampToValueAtTime(0,t+m/SR_S); s.connect(g); g.connect(ctx.destination); s.start(t);
+  hearSrc={s,g}; hearBtn=btn; btn.textContent='■'; s.onended=()=>{ if(hearSrc&&hearSrc.s===s){ hearSrc=null; if(hearBtn===btn){ btn.textContent='▶'; hearBtn=null; } } };
+}
 async function libInfo(){
   const el=$('libInfo'); if(!el) return; if(!libOK){ el.textContent='Archiv in dieser Ansicht nicht verfügbar – in der installierten App (PWA) funktioniert es.'; return; }
   try{ const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null, ps=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;
@@ -1080,11 +1092,12 @@ async function drawLib(){
     const dt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
     $('libSets').innerHTML=sets.length?sets.map(s=>`<div class="lrow"><b></b><span class="lbl">${dt(s.created)}</span><button data-id="${s.id}" data-a="load">Laden</button><button data-id="${s.id}" data-a="del">Löschen</button></div>`).join(''):'<p class="lbl">Noch kein Set gespeichert.</p>';
     [...$('libSets').querySelectorAll('.lrow b')].forEach((b,i)=>b.textContent=sets[i].name);
-    $('libFiles').innerHTML=files.length?files.map(f=>`<div class="lrow"><b></b><span class="lbl">${mmss(f.dur)} · ${f.bpm} BPM · ${Math.round(f.size/1048576)} MB</span><button data-id="${f.id}" data-a="slot">In Slot laden</button><button data-id="${f.id}" data-a="fdel">Löschen</button></div>`).join(''):'<p class="lbl">Noch nichts gespeichert – lade im Tab Samples eine Spur.</p>';
+    $('libFiles').innerHTML=files.length?files.map(f=>`<div class="lrow"><b></b><span class="lbl">${mmss(f.dur)} · ${f.bpm} BPM · ${Math.round(f.size/1048576)} MB</span><button data-id="${f.id}" data-a="hear" aria-label="Probehören">▶</button><button data-id="${f.id}" data-a="slot">In Slot laden</button><button data-id="${f.id}" data-a="fdel">Löschen</button></div>`).join(''):'<p class="lbl">Noch nichts gespeichert – lade im Tab Samples eine Spur.</p>';
     [...$('libFiles').querySelectorAll('.lrow b')].forEach((b,i)=>{ b.textContent=files[i].label||shortName(files[i].file||files[i].name); b.title=files[i].file||''; });
     document.querySelectorAll('#tab-lib .lrow button').forEach(b=>b.onclick=async()=>{ const id=b.dataset.id, a=b.dataset.a;
       if(a==='load'){ const s=await libGet('sets',id); if(s){ await applySet(s); showTab('play'); } }
       if(a==='del'){ await libDel('sets',id); drawLib(); libInfo(); }
+      if(a==='hear'){ libHear(id,b); return; }
       if(a==='slot'){ const k=SLOTS.findIndex(s=>!s.buf); const sl=await libLoadToSlot(id,k<0?0:k); if(sl) status.innerHTML=`<b>${sl.name}</b> liegt jetzt auf S${sl.k+1}.`; }
       if(a==='fdel'){ await libDel('files',id); await libDel('pcm',id); drawLib(); libInfo(); }
     });
@@ -1133,7 +1146,7 @@ function drawTakes(){
 
 // ---------- UI ----------
 let curTab='play', mixSel=null;
-function showTab(t){ curTab=t; if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
+function showTab(t){ if(t!=='lib'&&hearSrc) hearStop(); curTab=t; if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 function buildGrid(){
   const g=$('grid'); g.innerHTML='';
