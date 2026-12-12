@@ -70,6 +70,8 @@
   #xy{position:relative;width:100%;max-width:min(100%,52vh);aspect-ratio:1;margin:0 auto;border-radius:14px;border:1px solid var(--line);touch-action:none;cursor:crosshair;
      background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/25% 25%,radial-gradient(circle at 70% 30%,#1d3550,#14181d 70%)}
   #xyDot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--acc);box-shadow:0 0 18px var(--acc);pointer-events:none}
+  #xyBackL{position:absolute;right:6px;top:6px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);color:var(--dim);font-size:18px;background:rgba(0,0,0,.35);z-index:2}
+  #xyBackL:has(input:checked){color:#111;background:var(--acc);border-color:var(--acc)}
   .xyl{position:absolute;font-size:12px;color:var(--dim);pointer-events:none}
   #fxBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px 0}
   #fxBtns button{min-height:56px;font-weight:600;touch-action:none}
@@ -146,8 +148,7 @@
   </section>
   <section class="tab" id="tab-fx">
     <div id="xyWrap"><div id="xy" aria-label="XY-Feld: links/rechts Filter, unten/oben Echo"><div id="xyDot"></div>
-      <span class="xyl" style="left:8px;bottom:6px">Filter zu</span><span class="xyl" style="right:8px;bottom:6px">Filter auf</span><span class="xyl" style="left:8px;top:6px">viel Echo</span></div>
-      <label class="lbl" style="display:flex;align-items:center;gap:8px;justify-content:center;margin-top:8px"><input type="checkbox" id="xyBack"> Nach dem Loslassen zurückgleiten</label></div>
+      <span class="xyl" style="left:8px;bottom:6px">Filter zu</span><span class="xyl" style="right:8px;bottom:6px">Filter auf</span><span class="xyl" style="left:8px;top:6px">viel Echo</span><label id="xyBackL" title="Nach dem Loslassen zurückgleiten"><input type="checkbox" id="xyBack" hidden>↺</label></div></div>
     <div id="fxBtns"><button data-fx="gate">Gate 1/16</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop">Bandstopp</button></div>
     <div id="knobs"></div>
   </section>
@@ -1132,6 +1133,7 @@ function renderMixer(){
   const set=e=>{ const r=xy.getBoundingClientRect(); const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height; setP2('filter',x); setP2('echo',1-y); };
   const cb=$('xyBack'); try{ cb.checked=localStorage.getItem('lg_xyBack')==='1'; }catch(e){} cb.onchange=()=>{ try{ localStorage.setItem('lg_xyBack',cb.checked?'1':'0'); }catch(e){} };
   let home=null, anim=0;   // Ausgangslage vor dem Spielen; beim Loslassen weich dorthin zurück
+  $('xyBackL').addEventListener('pointerdown',e=>e.stopPropagation());
   xy.addEventListener('pointerdown',e=>{ if(anim){ cancelAnimationFrame(anim); anim=0; } else home=[toNorm(KM.filter,P.cutoff),toNorm(KM.echo,P.echo)];
     down=true; xy.setPointerCapture(e.pointerId); set(e); });
   xy.addEventListener('pointermove',e=>{ if(down) set(e); });
