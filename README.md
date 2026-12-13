@@ -17,3 +17,8 @@
 Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben nur im eigenen Browser.
 
 Teil eines größeren Plans: dieselbe Groovebox später auf einem ESP32 (CYD 5" + ESP32-S3) in der Hosentasche.
+
+
+## Fremdcode
+
+`lame.min.js` ist [lamejs](https://github.com/zhuker/lamejs) (Commit 582bbba), eine JavaScript-Portierung von LAME (lame.sourceforge.net), unverändert eingebunden unter der LGPL – siehe `LICENSE-lamejs`. Wird nur für den MP3-Export geladen.

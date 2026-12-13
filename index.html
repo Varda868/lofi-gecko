@@ -197,7 +197,7 @@
     <div class="srow"><span class="lbl">Tonart</span><select id="root"><option value="-5">E</option><option value="-4">F</option><option value="-3">F#</option><option value="-2">G</option><option value="-1">G#</option><option value="0" selected>A</option><option value="1">A#</option><option value="2">H</option><option value="3">C</option><option value="4">C#</option><option value="5">D</option><option value="6">D#</option></select></div>
     <div class="srow"><span class="lbl">Feinstimmung</span><div><input type="range" id="tune" min="-50" max="50" value="0" style="width:100%;accent-color:var(--acc);border:0;background:none;padding:0"><span class="lbl" id="tuneV">0 Cent</span></div></div>
     </details>
-    <div id="help"><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
+    <div id="help"><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
       <b>FX:</b> XY-Feld = Filter und Echo. Gate, Echo-Wurf und Bandstopp wirken, solange du drückst.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
@@ -1262,20 +1262,35 @@ async function recToggle(){
 }
 $('recBtn').onclick=recToggle;
 setInterval(()=>{ if(rec){ const s=Math.floor((performance.now()-recT0)/1000); $('recBtn').textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); } },250);
+// Speichern: in der Claude-App über den Download-Dienst, sonst normaler Browser-Download
+async function saveBlob(fn,blob){
+  if(dl){ try{ await dl.save({filename:fn,data:blob}); status.innerHTML='Gespeichert: <b>'+fn+'</b>'; }
+    catch(e){ status.innerHTML=e&&e.code==='declined'?'Speichern abgebrochen.':e&&e.code==='host_unavailable'?'Diese App kann hier keine Dateien speichern – öffne die Seite im Browser.':'Speichern ging nicht ('+(e&&e.code||'Fehler')+').'; } }
+  else { const u=URL.createObjectURL(blob), l=document.createElement('a'); l.href=u; l.download=fn; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); status.innerHTML='Download gestartet: <b>'+fn+'</b>'; } }
+// MP3: Encoder LAME (lamejs, LGPL, lame.sourceforge.net) wird erst bei Bedarf geladen; 192 kbit/s
+function loadLame(){ if(window.lamejs) return Promise.resolve(); return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='lame.min.js'; s.onload=()=>res(); s.onerror=()=>rej(new Error('Encoder nicht geladen')); document.head.appendChild(s); }); }
+async function toMp3(blob,prog){
+  await loadLame(); if(!ctx) initAudio();
+  const buf=await ctx.decodeAudioData(await blob.arrayBuffer()), ch=Math.min(2,buf.numberOfChannels), sr=buf.sampleRate, n=buf.length;
+  const enc=new lamejs.Mp3Encoder(ch,sr,192), L=buf.getChannelData(0), Rr=ch>1?buf.getChannelData(1):null, out=[], B=1152, conv=(src,a,m)=>{ const o=new Int16Array(m); for(let i=0;i<m;i++){ const v=src[a+i]; o[i]=v<-1?-32768:v>1?32767:v*32767; } return o; };
+  for(let a=0,k=0;a<n;a+=B,k++){ const m=Math.min(B,n-a), d=ch>1?enc.encodeBuffer(conv(L,a,m),conv(Rr,a,m)):enc.encodeBuffer(conv(L,a,m)); if(d.length) out.push(d);
+    if(k%200===0){ prog&&prog(Math.round(a/n*100)); await new Promise(r=>setTimeout(r,0)); } }
+  const f=enc.flush(); if(f.length) out.push(f); return new Blob(out,{type:'audio/mpeg'}); }
 function askName(old){ const v=prompt('Neuer Name:',old); if(v===null) return null; const n=v.replace(/[<>&"\\/:*?|]/g,'').trim().slice(0,40); return n||null; }
 function drawTakes(){
   const box=$('takes'); if(!box) return;
   if(!takes.length){ box.innerHTML='<p class="lbl">Noch keine Aufnahme.</p>'; return; }
   box.innerHTML=takes.map((t,i)=>`<div class="take"><b class="rn" data-i="${i}" data-a="ren">${t.name} ✎ · ${Math.floor(t.dur/60)}:${String(Math.floor(t.dur%60)).padStart(2,'0')}</b><audio controls src="${t.url}"></audio>
-    <button data-i="${i}" data-a="save">Speichern (.${t.ext})</button><button data-i="${i}" data-a="smp">Als Sample laden</button><button data-i="${i}" data-a="del">Löschen</button></div>`).join('');
+    <button data-i="${i}" data-a="mp3">Speichern als MP3</button><button data-i="${i}" data-a="save">Original (.${t.ext})</button><button data-i="${i}" data-a="smp">Als Sample laden</button><button data-i="${i}" data-a="del">Löschen</button></div>`).join('');
   box.querySelectorAll('button,.rn').forEach(b=>b.onclick=async()=>{ const t=takes[+b.dataset.i], a=b.dataset.a;
     if(a==='ren'){ const v=askName(t.name); if(!v) return; t.name=v; try{ if(t.id){ const r=await libGet('takes',t.id); if(r){ r.name=v; await libPut('takes',r); } } }catch(e){} drawTakes(); return; }
     if(a==='del'){ URL.revokeObjectURL(t.url); takes.splice(+b.dataset.i,1); if(t.id) libDel('takes',t.id).then(libInfo).catch(()=>{}); drawTakes(); return; }
     if(a==='smp'){ const k=Math.max(0,SLOTS.findIndex(s=>!s.buf)); await loadFile(new File([t.blob],t.name+'.'+t.ext),k); const sl=SLOTS[k]; if(sl.buf){ sl.group=null; sl.bpm=t.bpm; sl.start=0; sl.name='Aufnahme'; tracks[10+k].name='Aufnahme'; buildGrid(); buildMixer(); drawSlots(); } return; }
-    if(a==='save'){ const fn=t.name+'.'+t.ext;
-      if(dl){ try{ await dl.save({filename:fn,data:t.blob}); status.innerHTML='Gespeichert: <b>'+fn+'</b>'; }
-        catch(e){ status.innerHTML=e&&e.code==='declined'?'Speichern abgebrochen.':e&&e.code==='host_unavailable'?'Diese App kann hier keine Dateien speichern – öffne die Seite im Browser.':'Speichern ging nicht ('+(e&&e.code||'Fehler')+').'; } }
-      else { const l=document.createElement('a'); l.href=t.url; l.download=fn; document.body.appendChild(l); l.click(); l.remove(); status.innerHTML='Download gestartet: <b>'+fn+'</b>'; } }
+    if(a==='save') saveBlob(t.name+'.'+t.ext,t.blob);
+    if(a==='mp3'){ if(b.disabled) return; b.disabled=true; const old=b.textContent;
+      try{ const mp3=await toMp3(t.blob,p=>b.textContent=`MP3 … ${p} %`); await saveBlob(t.name+'.mp3',mp3); }
+      catch(e){ status.innerHTML='MP3 ging nicht ('+(e&&e.message||'Fehler')+') – „Original“ speichert die Aufnahme unverändert.'; }
+      b.textContent=old; b.disabled=false; }
   });
 }
 
