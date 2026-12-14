@@ -2,6 +2,11 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.3.0 – 2026-12-14
+
+- XY-Feld: unten/oben steuert jetzt **Radio** stufenlos (statt Echo), mit gemessenem Pegelausgleich
+- Echo hat einen eigenen Regler im FX-Tab
+
 ## 1.2.2 – 2026-12-14
 
 - Vorhören: laufendes Sample zeigt „■ Stopp“, gelbe Linie läuft in der Wellenform mit; immer nur eins gleichzeitig, auch gegenüber ▶ im Archiv
