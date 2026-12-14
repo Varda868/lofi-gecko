@@ -133,6 +133,8 @@
   .lrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
   .lrow b{flex:1 1 140px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lsec{padding:4px 12px 10px}
+  .bar[hidden],.filebtn[hidden]{display:none}
+  #piJobs progress{flex:1 1 100%;width:100%;height:6px;accent-color:var(--acc)} #piJobs .lrow .lbl{flex:1 1 100%}
   #tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);background:#15181c}
   #tabs button{border:0;border-radius:0;background:none;min-height:56px;font-size:13px;padding:4px 2px;color:var(--dim)}
   #tabs button.act{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
@@ -178,7 +180,8 @@
     <div id="knobs"></div>
   </section>
   <section class="tab" id="tab-smp">
-    <div class="bar" id="sepBar" hidden><label class="filebtn" title="Trennt einen Song am PC in 6 Spuren: Gesang, Drums, Bass, Gitarre, Klavier, Rest. Beim ersten Mal wird das Modell (ca. 130 MB) geladen und im Browser gespeichert.">🧩 Song in 6 Spuren trennen<input type="file" id="sepFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden></label><button id="sepStop" hidden>Abbrechen</button><span class="lbl" id="sepInfo">nur am PC (WebGPU)</span></div>
+    <div class="bar" id="sepBar" hidden><label class="filebtn" id="sepBtn"><span id="sepLabel"></span><input type="file" id="sepFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden></label><label class="filebtn" id="sepLocal" hidden>Im Browser trennen<input type="file" id="sepFile2" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden></label><button id="sepStop" hidden>Abbrechen</button><span class="lbl" id="sepInfo"></span></div>
+    <div class="lsec" id="piJobs" hidden></div>
     <div class="bar"><label class="filebtn">Spuren laden<input type="file" id="smpFiles" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple hidden></label>
       <span class="lbl">Bis zu 4 Dateien, z. B. Gesang, Drums, Bass, Rest aus einem Spuren-Trenner.</span></div>
     <div class="bar" style="padding-top:0"><button id="rsBtn2">⤓ Resample</button><select id="rsBars" aria-label="Resample-Länge"><option value="1">1 Takt</option><option value="2" selected>2 Takte</option><option value="4">4 Takte</option></select><span class="lbl">Nimmt ab dem nächsten Takt alles auf, was gerade läuft (mit Effekten), und legt es als Loop auf einen freien Slot.</span></div>
@@ -186,7 +189,7 @@
     <div class="bar" style="padding-bottom:0"><b>Drum-Kit aus dem Song</b><span class="lbl">Schneidet einzelne Schläge aus einer Drumspur und spielt damit Kick, Snare und Hi-Hat.</span></div>
     <div id="kitBox" style="padding:0 12px 6px"></div>
 
-    <p class="mhint">Spuren aus demselben Song werden gekoppelt: Start, Länge und Tempo gelten dann für alle gleichzeitig. Die Dateien bleiben nur in diesem Browser und sind nach dem Neuladen weg. Fremde Songs nur privat nutzen.</p>
+    <p class="mhint">Spuren aus demselben Song werden gekoppelt: Start, Länge und Tempo gelten dann für alle gleichzeitig. Geladene Dateien bleiben in diesem Browser (Tab Archiv). Was du an den Pi schickst, liegt dort, bis du es löschst. Fremde Songs nur privat nutzen.</p>
   </section>
   <section class="tab" id="tab-lib">
     <div class="bar"><b>Archiv</b><span class="lbl" id="libInfo">Speicher wird geprüft …</span></div>
@@ -204,11 +207,17 @@
     <input type="hidden" id="squant" value="cycle2"><input type="hidden" id="quant" value="bar">
     <div class="srow"><span class="lbl">Makropad</span><button id="learnBtn">Tasten zuweisen</button></div>
     <div id="learnBox"><div id="learnMsg"></div><div class="bar"><button id="skipBtn">Überspringen</button><button id="endBtn">Fertig</button><button id="resetBtn">Standard</button></div></div>
+    <details id="piBox" style="padding:4px 12px"><summary class="lbl" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Spurtrenner (Pi)</summary>
+    <div class="srow"><label class="lbl" for="piAdr">Adresse</label><input id="piAdr" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="z. B. 192.168.178.20:8600"></div>
+    <div class="srow"><label class="lbl" for="piKey">Schlüssel</label><input id="piKey" type="password" autocomplete="off" placeholder="Passwort des Spurtrenners"></div>
+    <div class="bar"><button id="piTest">Verbindung testen</button><span class="lbl" id="piInfo" role="status">Trennt Songs auf einem Raspberry Pi im Heimnetz, auch vom Handy aus.</span></div>
+    </details>
     <details style="padding:4px 12px"><summary class="lbl" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Erweitert: Tonart von Hand</summary>
     <div class="srow"><span class="lbl">Tonart</span><select id="root"><option value="-5">E</option><option value="-4">F</option><option value="-3">F#</option><option value="-2">G</option><option value="-1">G#</option><option value="0" selected>A</option><option value="1">A#</option><option value="2">H</option><option value="3">C</option><option value="4">C#</option><option value="5">D</option><option value="6">D#</option></select></div>
     <div class="srow"><span class="lbl">Feinstimmung</span><div><input type="range" id="tune" min="-50" max="50" value="0" style="width:100%;accent-color:var(--acc);border:0;background:none;padding:0"><span class="lbl" id="tuneV">0 Cent</span></div></div>
     </details>
-    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (PC):</b> Im Samples-Tab „🧩 Song in 6 Spuren trennen“ – nur in Browsern mit WebGPU (Chrome/Edge am PC). Modell: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit; beim ersten Mal ca. 130 MB Download, danach im Browser gespeichert. Ein 4-Minuten-Song dauert je nach Grafikkarte etwa 1–5 Minuten.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
+    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (Pi):</b> Unter Setup → „Spurtrenner (Pi)“ Adresse und Schlüssel des Raspberry Pi eintragen und „Verbindung testen“. Chrome fragt einmal, ob die Seite auf das lokale Netzwerk zugreifen darf: zulassen. Danach schickt „🧩 An den Pi schicken“ im Samples-Tab einen Song zum Trennen, auch vom Handy aus. Der Pi braucht rund 5–6 Minuten je Minute Musik und rechnet weiter, wenn die App zu ist. „⤓ Ins Archiv holen“ lädt die fertigen Spuren; auf dem Pi bleiben sie, bis du sie dort löschst. Geht nur im Heimnetz und mit Chrome oder Edge. Der Pi-Dienst liegt im Repo unter pi-stems.<br>
+      <b>Spurtrennung im Browser:</b> Notlösung am PC ohne Pi. Braucht rund 5 Minuten je Minute Musik (gemessen auf einem Laptop) und gut 1 GB Arbeitsspeicher, die Seite muss dabei offen bleiben. Beim ersten Mal ca. 136 MB Download. Modell in beiden Fällen: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
       <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an; kurz tippen = Platte steht, nochmal tippen = Einsatz auf der nächsten Eins. Shot spielt den Ausschnitt eines Samples einmal ab, auch wenn die Platte steht.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
@@ -1384,7 +1393,7 @@ function drawTakes(){
 
 // ---------- UI ----------
 let curTab='play', mixSel=null;
-function showTab(t){ if(t!=='lib'&&hearSrc) hearStop(); curTab=t; if(t==='mix') drawDrums(); if(t==='fx') shotOptions(); if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
+function showTab(t){ if(t!=='lib'&&hearSrc) hearStop(); curTab=t; if(t==='mix') drawDrums(); if(t==='fx') shotOptions(); if(t==='smp'){ drawSlots(); drawKit(); piPoll(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 function buildGrid(){
   const g=$('grid'); g.innerHTML='';
@@ -1692,7 +1701,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.5.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.7.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
@@ -1843,40 +1852,87 @@ function rampStep(s){ if(!RAMP) return; if(RAMP.b0===null){ if(s!==0) return; RA
   if(s===0){ updateDelayTime(); $('bpm').value=Math.round(bpm); dirty=true; } if(k>=1){ P.tempo=Math.round(RAMP.to*10)/10; RAMP=null; applySpeed(); showKnob(); status.innerHTML=`Tempo-Fahrt fertig: ${Math.round(bpm)} BPM.`; } }
 
 $('shotSel').onchange=e=>{ shotSlot=+e.target.value; }; $('shotBtn').onclick=()=>{ if(!ctx) initAudio(); playShot(); };
-// ---------- Spurtrennung am PC: 6 Spuren (stems.js, wird erst bei Bedarf geladen) ----------
-let STEMS=null, sepBusy=false, sepCancel=false; const mmssS=s=>{ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
-const STEM_DE={vocals:'Gesang',drums:'Drums',bass:'Bass',other:'Rest',guitar:'Gitarre',piano:'Klavier'};
-async function separateFile(file){
-  if(sepBusy) return; sepBusy=true; sepCancel=false; const info=$('sepInfo'), stopB=$('sepStop'); stopB.hidden=false;
-  const say=t=>{ info.innerHTML=t; status.innerHTML=t; };
-  try{
-    if(!ctx) initAudio();
-    say('Lade Spurtrenner …'); STEMS=STEMS||await import('./stems.js');
-    const cached=await STEMS.modelCached();
-    const be=await STEMS.load((f,got,tot,hit)=>{ if(!hit) say(`Modell wird einmalig geladen: ${Math.round(f*100)} % (${(got/1e6).toFixed(0)}${tot?' / '+(tot/1e6).toFixed(0):''} MB)`); }, t=>say(t));
-    say(`Lese <b>${file.name}</b> …`);
-    const dec=await ctx.decodeAudioData(await file.arrayBuffer());
-    if(dec.duration>12*60) throw new Error('Datei länger als 12 Minuten – bitte vorher kürzen');
-    const oc=new OfflineAudioContext(2,Math.ceil(dec.duration*44100),44100), s=oc.createBufferSource(); s.buffer=dec; s.connect(oc.destination); s.start();
-    const st=await oc.startRendering(), L=st.getChannelData(0), Rr=st.getChannelData(1);
-    say(`Trenne ${mmssS(dec.duration)} min mit ${be==='webgpu'?'WebGPU':'WebAssembly (langsam)'} …`);
-    const outs=await STEMS.separate(L,Rr,(f,rest,i,n)=>say(`Trenne … Teil ${i}/${n} · ${Math.round(f*100)} % · noch ca. ${mmssS(rest)} (${be==='webgpu'?'WebGPU':'WASM'})`),()=>sepCancel);
-    const base=file.name.replace(/\.[^.]+$/,''), done=[], empty=[], order=['vocals','drums','bass','other','guitar','piano'];
-    for(const name of order){ const x=outs[STEMS.SOURCES.indexOf(name)]; let e=0; for(let k=0;k<x.length;k+=64) e+=x[k]*x[k]; if(Math.sqrt(e/(x.length/64))<0.003){ empty.push(STEM_DE[name]); continue; }
-      const sb=ctx.createBuffer(1,x.length,44100); sb.copyToChannel(x,0);
-      const o2=new OfflineAudioContext(1,Math.ceil(x.length/44100*SR_S),SR_S), s2=o2.createBufferSource(); s2.buffer=sb; s2.connect(o2.destination); s2.start();
-      const buf=await o2.startRendering(), nm=base+'_'+name, id=await libSaveBuffer(nm,buf,{name:shortName(nm),bpm:0});
-      done.push({name,buf,nm,id}); }
-    // freie Slots füllen: Gesang, Drums, Bass, Rest zuerst (gekoppelt, weil gleich lang)
-    let used=0; for(const d of done){ const k=SLOTS.findIndex(s=>!s.buf); if(k<0) break; const sl=installBuffer(k,d.buf,d.nm); sl.fileId=d.id; used++; }
-    drawSlots(); prepAll(); if(curTab==='lib') drawLib(); libInfo();
-    say(`Fertig: ${done.length} Spuren getrennt und im Archiv gespeichert${used?`, ${used} davon in den Slots`:''}${empty.length?` – fast leer und weggelassen: ${empty.join(', ')}`:''}.`);
-  }catch(e){ say('Spurtrennung ging nicht: '+(e&&e.message||e)+(String(e&&e.message).includes('abgebrochen')?'':' – siehe Hinweis in der Hilfe.')); }
-  finally{ sepBusy=false; stopB.hidden=true; $('sepFile').value=''; }
-}
-if(navigator.gpu){ $('sepBar').hidden=false; }
-$('sepFile').onchange=e=>{ if(e.target.files[0]) separateFile(e.target.files[0]); };
-$('sepStop').onclick=()=>{ sepCancel=true; };
+// ---------- Spurtrennung: auf dem Pi im Heimnetz (pi.js), sonst als Notlösung im Browser (stems.js) ----------
+let sepBusy=false, sepWorker=null; const mmssS=s=>{ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const STEM_DE={vocals:'Gesang',drums:'Drums',bass:'Bass',other:'Rest',guitar:'Gitarre',piano:'Klavier'}, STEM_ORDER=Object.keys(STEM_DE);
+const sepPC=matchMedia('(pointer:fine)').matches&&(navigator.deviceMemory||8)>=8;   // das Modell braucht im Browser gut 1 GB
+const sepSay=t=>{ $('sepInfo').textContent=t; status.textContent=t; };
+const stemBase=n=>n.replace(/\.[^.]+$/,'');
+// eine fertige Spur ins Archiv legen und, falls frei, auf einen Slot (gekoppelt, weil alle gleich lang sind)
+async function stemPlace(base,name,buf){ const nm=base+'_'+name, k=SLOTS.findIndex(s=>!s.buf);
+  if(k<0){ await libSaveBuffer(nm,buf,{name:shortName(nm),bpm:0}); return 0; }
+  const sl=installBuffer(k,buf,nm); sl.fileId=await libSaveBuffer(nm,buf,sl); return 1; }
+function stemsDone(n,used,empty){ drawSlots(); prepAll(); if(curTab==='lib') drawLib(); libInfo();
+  sepSay(`Fertig: ${n} Spuren ${libOK?'im Archiv gespeichert':'geladen, das Archiv geht hier aber nicht'}${used?`, ${used} davon in den Slots`:''}${empty.length?` – fast leer und weggelassen: ${empty.map(x=>STEM_DE[x]).join(', ')}`:''}.`); }
+async function sepRun(was,fn){ if(sepBusy) return; sepBusy=true; try{ if(!ctx) initAudio(); await fn(); }catch(e){ const m=e&&e.message||String(e); sepSay(m==='abgebrochen'?was+' abgebrochen.':was+' ging nicht: '+m); } finally{ sepBusy=false; $('sepStop').hidden=true; $('sepFile').value=$('sepFile2').value=''; } }
+
+function stemsWorker(left,right){ return new Promise((res,rej)=>{
+  const w=sepWorker=new Worker('./stems.js',{type:'module'}), ende=f=>x=>{ w.terminate(); sepWorker=null; f(x); }; w.stop=()=>ende(rej)(new Error('abgebrochen'));
+  w.onerror=e=>ende(rej)(new Error(e.message||'Spurtrenner konnte nicht starten'));
+  w.onmessage=({data:m})=>{
+    if(m.art==='start') sepSay('Lade Spurtrenner …');
+    if(m.art==='laden') sepSay(`Modell wird einmalig geladen: ${(m.got/1e6).toFixed(0)}${m.total?' / '+(m.total/1e6).toFixed(0):''} MB`);
+    if(m.art==='teil') sepSay(`Trenne im Browser … Teil ${m.i+1}/${m.chunks}${m.rest?' · noch ca. '+Math.ceil(m.rest/60)+' min':''}. Seite offen lassen.`);
+    if(m.art==='fertig') ende(res)(m.spuren); if(m.art==='fehler') ende(rej)(new Error(m.text)); };
+  w.postMessage({left,right},[left.buffer,right.buffer]); }); }
+const separateFile=file=>sepRun('Spurtrennung',async()=>{
+  $('sepStop').hidden=false; sepSay(`Lese „${file.name}“ …`);
+  const dec=await ctx.decodeAudioData(await file.arrayBuffer()); if(dec.duration>12*60) throw new Error('Datei länger als 12 Minuten – bitte vorher kürzen');
+  const oc=new OfflineAudioContext(2,Math.ceil(dec.duration*44100),44100), s=oc.createBufferSource(); s.buffer=dec; s.connect(oc.destination); s.start();
+  const st=await oc.startRendering(), outs=await stemsWorker(st.getChannelData(0).slice(),st.getChannelData(1).slice()), empty=[]; let n=0, used=0;
+  for(const name of STEM_ORDER){ const x=outs[name]; let e=0; for(let k=0;k<x.length;k+=64) e+=x[k]*x[k]; if(Math.sqrt(e/(x.length/64))<0.003){ empty.push(name); continue; }
+    const sb=ctx.createBuffer(1,x.length,44100); sb.copyToChannel(x,0);
+    const o2=new OfflineAudioContext(1,Math.ceil(x.length/44100*SR_S),SR_S), s2=o2.createBufferSource(); s2.buffer=sb; s2.connect(o2.destination); s2.start();
+    used+=await stemPlace(stemBase(file.name),name,await o2.startRendering()); n++; }
+  stemsDone(n,used,empty); });
+
+// --- Pi: Einstellungen, Auftragsliste, Schicken, Holen ---
+const PI_LIB=import('./pi.js'); PI_LIB.catch(()=>{});
+let PI=null, piDown=false, piTimer=0, piShown='', piConf={}; try{ piConf=JSON.parse(localStorage.getItem('lg_pi'))||{}; }catch(e){}
+function sepUi(){ $('sepBar').hidden=!PI&&!sepPC; $('piJobs').hidden=!PI; $('sepLocal').hidden=!(PI&&piDown&&sepPC);
+  $('sepLabel').textContent=PI?'🧩 An den Pi schicken':'🧩 Song in 6 Spuren trennen';
+  $('sepBtn').title=PI?'Schickt einen Song an den Raspberry Pi. Der trennt ihn in Gesang, Drums, Bass, Gitarre, Klavier und Rest.':'Trennt einen Song hier im Browser in 6 Spuren. Beim ersten Mal wird das Modell (ca. 136 MB) geladen und im Browser gespeichert.';
+  if(!sepBusy&&!$('sepInfo').textContent) $('sepInfo').textContent=PI?'':'Rechnet hier im Browser: rund 5 Minuten je Minute Musik, Seite offen lassen. Nebenbei erledigt das ein Raspberry Pi im Heimnetz (Setup → Spurtrenner).'; }
+async function piInit(){ const c=piConf; $('sepInfo').textContent=''; piShown=''; piDown=false; let p=null; try{ if(c.adr&&c.key) p=(await PI_LIB).verbindung(c.adr,c.key); }catch(e){} PI=p; $('piJobs').textContent=''; sepUi(); piPoll(); }
+function piSave(){ piConf={adr:$('piAdr').value.trim(),key:$('piKey').value}; try{ localStorage.setItem('lg_pi',JSON.stringify(piConf)); }catch(e){} return piInit(); }
+$('piAdr').value=piConf.adr||''; $('piKey').value=piConf.key||''; $('piAdr').onchange=$('piKey').onchange=piSave;
+$('piTest').onclick=async()=>{ const say=t=>{ $('piInfo').textContent=t; }, b=$('piTest'); b.disabled=true; say('Verbinde …');
+  try{ await piSave(); if(!piConf.key) throw new Error('Schlüssel fehlt'); const p=await (await PI_LIB).verbindung(piConf.adr,piConf.key).ping();
+    say(`Verbunden ✓ Version ${p.version} · ${p.temperatur==null?'':Math.round(p.temperatur)+' °C · '}${Math.round(p.frei_gb)} GB frei · ${p.warteschlange?p.warteschlange+' in Arbeit':'nichts zu tun'}`); }
+  catch(e){ say(e.message); } finally{ b.disabled=false; } };
+// Liste aktualisieren, solange der Samples-Tab offen ist: alle 4 s, wenn der Pi rechnet, sonst alle 30 s
+async function piPoll(){ clearTimeout(piTimer); const p=PI; if(!p||curTab!=='smp'||document.hidden) return; let pause=30000;
+  try{ const jobs=await p.jobs(); if(p!==PI) return; piDown=false; piDraw(jobs); if(jobs.some(j=>j.status==='wartet'||j.status==='läuft')) pause=4000; }
+  catch(e){ if(p!==PI) return; piDown=!!e.ohneNetz; piDraw([],e.message); if(!piDown) pause=0; }   // falsches Passwort: nicht ständig weiter probieren
+  sepUi(); clearTimeout(piTimer); if(pause) piTimer=setTimeout(piPoll,pause); }
+document.addEventListener('visibilitychange',piPoll);
+function piText(j,davor){ const r=PI_REST(j.restzeit);
+  if(j.status==='wartet') return davor?`wartet, ${davor} davor`:'wartet';
+  if(j.status==='läuft') return j.hinweis||`läuft · ${j.fortschritt} %${r?' · '+r:''}`;
+  if(j.status==='fehler') return 'Fehler: '+j.fehler;
+  return `fertig · ${mmssS(j.dauer)} · ${STEM_ORDER.filter(n=>j.spuren.some(s=>s.name===n&&!s.empty)).map(n=>STEM_DE[n]).join(', ')||'alle Spuren fast leer'}`; }
+let PI_REST=()=>''; PI_LIB.then(m=>{ PI_REST=m.restText; }).catch(()=>{});
+function piDraw(jobs,err){ const neu=JSON.stringify([jobs,err]); if(neu===piShown) return; piShown=neu; const box=$('piJobs'); box.textContent='';
+  const el=(art,text,klasse)=>{ const x=document.createElement(art); if(text) x.textContent=text; if(klasse) x.className=klasse; return x; };
+  if(err){ box.append(el('p',err,'lbl')); return; } if(!jobs.length) return;
+  box.append(el('b','Aufträge auf dem Pi')); let davor=0;
+  const zeilen=jobs.map(j=>{ const z=el('div','','lrow'), name=el('b',stemBase(j.name)); name.title=j.name; z.append(name,el('span',piText(j,davor),'lbl')); if(j.status==='wartet'||j.status==='läuft') davor++;
+    if(j.status==='läuft'){ const b=el('progress'); b.max=100; b.value=j.fortschritt; b.setAttribute('aria-label','Fortschritt'); z.append(b); }
+    if(j.status==='fertig'){ const h=el('button','⤓ Ins Archiv holen'); h.onclick=()=>piGet(j); z.append(h); }
+    const d=el('button','🗑 Auf dem Pi löschen'); d.onclick=()=>piDel(j); z.append(d); return z; });
+  box.append(...zeilen.reverse()); }   // neueste oben
+const piSend=file=>sepRun('Schicken',async()=>{ sepSay(`Schicke „${file.name}“ an den Pi …`); await PI.senden(file); sepSay(`„${file.name}“ ist auf dem Pi. Er trennt auch weiter, wenn du die App schließt.`); }).then(piPoll);
+const piGet=j=>sepRun('Holen',async()=>{ const da=STEM_ORDER.filter(n=>j.spuren.some(s=>s.name===n&&!s.empty)); let used=0;
+  for(const [i,n] of da.entries()){ sepSay(`Hole ${STEM_DE[n]} (${i+1}/${da.length}) …`); const w=await PI.spur(j.id,n), buf=ctx.createBuffer(1,w.daten.length,w.rate), d=buf.getChannelData(0); for(let k=0;k<d.length;k++) d[k]=w.daten[k]/32768;
+    used+=await stemPlace(stemBase(j.name),n,buf); }
+  stemsDone(da.length,used,STEM_ORDER.filter(n=>!da.includes(n))); });
+async function piDel(j){ if(!confirm(`„${stemBase(j.name)}“ auf dem Pi löschen?\n\n${j.status==='läuft'?'Die Trennung wird dabei abgebrochen. ':''}Spuren, die schon im Archiv dieses Geräts liegen, bleiben erhalten.`)) return;
+  try{ await PI.loeschen(j.id); sepSay(`„${stemBase(j.name)}“ auf dem Pi gelöscht.`); }catch(e){ sepSay('Löschen ging nicht: '+e.message); } piPoll(); }
+
+$('sepFile').onchange=e=>{ const f=e.target.files[0]; if(f) (PI?piSend:separateFile)(f); };
+$('sepFile2').onchange=e=>{ if(e.target.files[0]) separateFile(e.target.files[0]); };
+$('sepStop').onclick=()=>{ if(sepWorker) sepWorker.stop(); };
+piInit();
 
 drawLocks(); drawProg(); setTimeout(()=>atmoList().then(()=>{ if(curTab==='mix') drawDrums(); }),500);
 $('mmVol').onclick=()=>setMixMode('vol'); $('mmKn').onclick=()=>setMixMode('kn'); $('mmLen').onclick=()=>setMixMode('len'); $('mmPit').onclick=()=>setMixMode('pit');

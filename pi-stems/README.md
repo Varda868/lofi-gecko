@@ -1,0 +1,79 @@
+# Spurtrenner für Lofi Gecko (Raspberry Pi)
+
+Kleiner Dienst fürs Heimnetz: nimmt einen Song an, trennt ihn in sechs Spuren
+(Gesang, Drums, Bass, Gitarre, Klavier, Rest) und stellt sie der App bereit.
+
+Gemessen auf einem Raspberry Pi 400 (4 GB, 64-Bit) mit 3 Threads: 32,6 s je Abschnitt von 7,8 s,
+19½ min für einen Song von 3:22 min, höchstens 1,6 GB RAM und 56 °C.
+
+## Einrichten
+
+Nötig sind ein 64-Bit-System (`uname -m` = `aarch64`), Python 3.11 oder neuer und `ffmpeg`.
+Alle Befehle laufen in diesem Ordner.
+
+```bash
+sudo useradd --system --home /var/lib/lofi-stems --shell /usr/sbin/nologin lofi
+sudo mkdir -p /opt/lofi-stems/modelle /etc/lofi-stems
+sudo cp -r lofi_stems /opt/lofi-stems/
+sudo python3 -m venv /opt/lofi-stems/venv
+sudo /opt/lofi-stems/venv/bin/pip install -r requirements.txt
+sudo curl -fL -o /opt/lofi-stems/modelle/htdemucs_6s_fp16weights.onnx \
+  https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx
+sudo install -o root -g lofi -m 640 einstellungen.beispiel.json /etc/lofi-stems/einstellungen.json
+sudo cp lofi-stems.service /etc/systemd/system/
+```
+
+Dann in `/etc/lofi-stems/einstellungen.json` bei `adresse` die Heimnetz-Adresse des Pi eintragen
+(im Router fest vergeben). Ist das Heimnetz nicht `192.168.178.0/24`, muss auch `IPAddressAllow`
+in der systemd-Datei angepasst werden. Danach das Passwort setzen:
+
+```bash
+cd /opt/lofi-stems && sudo venv/bin/python -m lofi_stems passwort
+sudo systemctl enable --now lofi-stems
+journalctl -u lofi-stems -f
+```
+
+Gespeichert wird nur ein Hash des Passworts. Der Dienst lauscht nur auf der einen eingetragenen Adresse
+und spricht http. Er ist fürs Heimnetz gedacht und gehört nicht per Portfreigabe ins Internet.
+
+ONNX Runtime schickt ab Werk Nutzungsdaten an Microsoft. Der Dienst schaltet das ab (`ORT_DISABLE_TELEMETRY=1`).
+
+## Einstellungen
+
+| Name | Bedeutung |
+|---|---|
+| `threads` | Rechenkerne; 4 ist rund 12 % schneller, lässt aber keinen Kern frei |
+| `max_temp` | ab dieser Temperatur Pause zwischen den Abschnitten (°C) |
+| `max_mb`, `max_minuten` | Grenzen je Song |
+| `speicher_gb`, `reserve_gb` | Obergrenze für alle Aufträge; so viel bleibt auf der Karte immer frei |
+| `aufraeumen_tage` | fertige Aufträge nach so vielen Tagen löschen; `0` = nie |
+
+## Schnittstelle
+
+Jede Anfrage braucht den Kopf `X-Lofi-Key` (Passwort, mit `encodeURIComponent` kodiert).
+Im Browser ist nur die in `herkunft` eingetragene Seite zugelassen.
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /ping` | Version, Modell, Warteschlange, Temperatur, Platz, Grenzen |
+| `POST /jobs` | Tondatei als Body, Name im Kopf `X-Lofi-Name` (kodiert); liefert den Auftrag mit `id` |
+| `GET /jobs`, `GET /jobs/{id}` | `status` (`wartet`, `läuft`, `fertig`, `fehler`), `fortschritt` in %, `restzeit` in s, `spuren` |
+| `GET /jobs/{id}/stems/{name}?fmt=app` | WAV, mono, 24 kHz, 16 Bit (Format der App) |
+| `GET /jobs/{id}/stems/{name}?fmt=full` | WAV, Stereo, 44,1 kHz, 16 Bit |
+| `DELETE /jobs/{id}` | löscht den Auftrag mit allen Dateien, stoppt ihn vorher, falls er läuft |
+
+Namen der Spuren: `drums`, `bass`, `other`, `vocals`, `guitar`, `piano`. Fast leere tragen `empty: true`.
+
+## Tests
+
+```bash
+pip install -r requirements-test.txt
+python -m pytest tests
+```
+
+## Lizenzen
+
+- Modell: HTDemucs 6s von Meta (MIT), ONNX-Export von StemSplit (`StemSplitio/htdemucs-6s-onnx`, MIT).
+  Es wird beim Einrichten geladen und liegt nicht in diesem Repo.
+- Das Verfahren (Abschnitte mit überlappendem Überblenden) folgt `demucs-onnx` von StemSplit (MIT).
+- ONNX Runtime (MIT), NumPy, Starlette und Uvicorn (BSD), FFmpeg vom System.

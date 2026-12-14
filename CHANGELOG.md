@@ -2,6 +2,15 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.7.0 – 2026-12-14
+
+- **Spurtrennung auf dem Raspberry Pi**: kleiner Dienst fürs Heimnetz (`pi-stems/`), der Songs mit HTDemucs 6s in Gesang, Drums, Bass, Gitarre, Klavier und Rest trennt. Warteschlange, Fortschritt mit Restzeit, Passwortschutz
+- Setup: **Spurtrenner (Pi)** mit Adresse, Schlüssel und „Verbindung testen“
+- Samples-Tab: **🧩 An den Pi schicken** (auch am Handy), Auftragsliste, **⤓ Ins Archiv holen** und **🗑 Auf dem Pi löschen**
+- Trennung im Browser ist nur noch Notlösung ohne Pi: läuft mit WebAssembly statt WebGPU im Hintergrund, die App bleibt bedienbar, „Abbrechen“ wirkt sofort und der Arbeitsspeicher wird danach wieder frei
+- Getrennte Spuren in den Slots stehen mit erkanntem Tempo im Archiv statt mit 0 BPM
+- Fehler behoben: ausgeblendete Knöpfe und Leisten im Samples-Tab waren trotzdem sichtbar
+
 ## 1.5.0 – 2026-12-14
 
 - **Spurtrennung am PC in 6 Spuren** (Gesang, Drums, Bass, Gitarre, Klavier, Rest): Samples-Tab „🧩 Song in 6 Spuren trennen“, nur in Browsern mit WebGPU. Modell HTDemucs 6s (Meta, MIT) als ONNX von StemSplit (`StemSplitio/htdemucs-6s-onnx`, fp16-Gewichte, ca. 136 MB), einmalig geladen und im Browser gespeichert; läuft mit onnxruntime-web

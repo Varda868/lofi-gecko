@@ -1,0 +1,46 @@
+[Unit]
+Description=Lofi Gecko Spurtrenner (HTDemucs 6s)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lofi
+Group=lofi
+WorkingDirectory=/opt/lofi-stems
+ExecStart=/opt/lofi-stems/venv/bin/python -m lofi_stems start /etc/lofi-stems/einstellungen.json
+Environment=PYTHONDONTWRITEBYTECODE=1 ORT_DISABLE_TELEMETRY=1
+Restart=always
+RestartSec=15
+StateDirectory=lofi-stems
+StateDirectoryMode=0750
+UMask=0027
+
+# Andere Dienste gehen vor. MemoryMax wirkt auf Raspberry Pi OS oft nicht (cgroup_disable=memory),
+# deshalb eine Grenze je Prozess; der Rechenprozess setzt sich zusätzlich seine eigene.
+Nice=10
+CPUWeight=20
+IOWeight=20
+LimitDATA=2600M
+OOMScoreAdjust=500
+
+# Nur das Heimnetz, in beide Richtungen. Hat der Pi weitere Netze (z. B. einen Gäste-Hotspot),
+# käme man sonst auch von dort an die Heimnetz-Adresse. Bei anderem Router das Netz anpassen.
+IPAddressDeny=any
+IPAddressAllow=localhost 192.168.178.0/24
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

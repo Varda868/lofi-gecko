@@ -1,0 +1,13 @@
+{
+  "adresse": "192.168.178.XX",
+  "port": 8600,
+  "key_hash": "",
+  "herkunft": ["https://varda868.github.io"],
+  "threads": 3,
+  "max_temp": 80,
+  "max_mb": 150,
+  "max_minuten": 15,
+  "speicher_gb": 10,
+  "reserve_gb": 5,
+  "aufraeumen_tage": 0
+}

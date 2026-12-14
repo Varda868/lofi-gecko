@@ -10,11 +10,12 @@
 - Mixer (Solo, Lautstärke), FX mit XY-Feld (Filter/Echo), Gate, Echo-Wurf, Bandstopp
 - Samples: eigene Spuren (z. B. aus einem Stem-Trenner) laden, als Loop im Takt, Tempo- und Tonart-Erkennung, „Begleitung anpassen“
 - Drum-Kit aus echten Schlägen des Songs, Synth-Stimme (aaa/ooo) aus der Gesangsmelodie
+- Spurtrennung: Songs auf einem Raspberry Pi im Heimnetz in 6 Spuren trennen (Dienst und Anleitung in [`pi-stems/`](pi-stems/)), am PC als Notlösung auch im Browser
 - Vocal-Chops als Phrasen (½–2 Takte), tiefer stimmbar, mit Muster-Loop
 - Song-Modus (Performance aufnehmen und abspielen), Audio-Aufnahme
 - Archiv: geladene Spuren, Sets (kompletter Zustand) und Aufnahmen bleiben dauerhaft im Gerät (IndexedDB)
 
-Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben nur im eigenen Browser.
+Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben im eigenen Browser und, falls eingerichtet, auf dem eigenen Pi.
 
 Teil eines größeren Plans: dieselbe Groovebox später auf einem ESP32 (CYD 5" + ESP32-S3) in der Hosentasche.
 
@@ -23,4 +24,4 @@ Teil eines größeren Plans: dieselbe Groovebox später auf einem ESP32 (CYD 5" 
 
 `lame.min.js` ist [lamejs](https://github.com/zhuker/lamejs) (Commit 582bbba), eine JavaScript-Portierung von LAME (lame.sourceforge.net), unverändert eingebunden unter der LGPL – siehe `LICENSE-lamejs`. Wird nur für den MP3-Export geladen.
 
-- Spurtrennung: HTDemucs 6s von Meta (MIT), ONNX-Export von StemSplit (`StemSplitio/htdemucs-6s-onnx`, MIT), ausgeführt mit onnxruntime-web (MIT). Das Modell wird zur Laufzeit von Hugging Face geladen und ist nicht Teil dieses Repos.
+- Spurtrennung: HTDemucs 6s von Meta (MIT), ONNX-Export von StemSplit (`StemSplitio/htdemucs-6s-onnx`, MIT), ausgeführt mit ONNX Runtime (MIT) auf dem Pi oder mit onnxruntime-web (MIT) im Browser. Das Modell wird von Hugging Face geladen und ist nicht Teil dieses Repos.
