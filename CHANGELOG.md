@@ -2,6 +2,11 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.4.1 – 2026-12-14
+
+- Plattenstopp: kurz tippen = Platte bleibt stehen, nochmal tippen = Einsatz auf der nächsten Eins (halten wie bisher)
+- FX-Tab: **Shot** – spielt den Ausschnitt eines Sample-Slots einmal ab, an Plattenstopp, Radio und Filter vorbei (z. B. Ansage, während die Platte steht)
+
 ## 1.4.0 – 2026-12-14
 
 - Pad **Regen** heißt jetzt **Atmo**; Auswahl im Mixer: nachgebaute **Isan-Nacht** (Grillen, Baumgrille, Frösche, seltener Gecko), Regen oder **eigene Aufnahmen** (＋ laden)

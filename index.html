@@ -171,7 +171,8 @@
   <section class="tab" id="tab-fx">
     <div id="xyWrap"><div id="xy" aria-label="XY-Feld: links/rechts Filter, unten/oben Radio"><div id="xyDot"></div>
       <span class="xyl" style="left:8px;bottom:6px">Filter zu</span><span class="xyl" style="right:8px;bottom:6px">Filter auf</span><span class="xyl" style="left:8px;top:6px">Radio</span><label id="xyBackL" title="Nach dem Loslassen zurückgleiten"><input type="checkbox" id="xyBack" hidden>↺</label></div></div>
-    <div id="fxBtns"><button data-fx="radio" title="Halten = Radio-Klang, solange gedrückt; kurz tippen = bleibt an, nochmal tippen = aus. Wechselt auf dem nächsten Schlag.">Radio</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop" title="Halten = Platte bremst, loslassen = läuft an; kurz tippen = Stopp und Einsatz auf der Eins">Plattenstopp</button></div>
+    <div id="fxBtns"><button data-fx="radio" title="Halten = Radio-Klang, solange gedrückt; kurz tippen = bleibt an, nochmal tippen = aus. Wechselt auf dem nächsten Schlag.">Radio</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop" title="Halten = Platte bremst, loslassen = läuft an; kurz tippen = Platte steht, nochmal tippen = Einsatz auf der nächsten Eins">Plattenstopp</button></div>
+    <div class="drow" style="padding:4px 12px"><b>Shot</b><select id="shotSel" aria-label="Sample für den Shot"></select><button id="shotBtn" title="Spielt den Ausschnitt des Samples einmal – auch hörbar, wenn die Platte steht">▶ Shot</button></div>
     <div class="drow" style="padding:4px 12px"><button id="halfBtn" title="Kick und Snare in halber Zeit, ab dem nächsten Takt">½ Halftime</button></div>
     <div class="drow" style="padding:4px 12px"><b>Tempo-Fahrt</b><input type="number" inputmode="decimal" id="rampTo" min="40" max="240" value="70" style="width:70px" aria-label="Ziel-Tempo"><span class="lbl">BPM über</span><select id="rampBars"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select><span class="lbl">Takte</span><button id="rampGo">▶ Los</button></div>
     <div id="knobs"></div>
@@ -208,7 +209,7 @@
     </details>
     <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
-      <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an, kurz tippen = Stopp und Einsatz auf der nächsten Eins.<br>
+      <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an; kurz tippen = Platte steht, nochmal tippen = Einsatz auf der nächsten Eins. Shot spielt den Ausschnitt eines Samples einmal ab, auch wenn die Platte steht.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
       <b>Tasten:</b> 1–8 Spuren, 9 Vinyl, 0 Atmo, Q W E R Samples, Pfeile Drehregler, M nächster Regler.</div>
   </section>
@@ -606,7 +607,7 @@ async function start(){
   const b=$('play'); b.textContent='■ Stop'; b.classList.add('stop');
   try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
 }
-function stop(){ if(ctx) atmoStop(); if(FX.radio) FX.radio.reset(); if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
+function stop(){ if(FX.stop){ FX.stop.latched=false; FX.stop.releasing=false; FX.stop.mark(); } if(ctx) atmoStop(); if(FX.radio) FX.radio.reset(); if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
   if(transOn&&ctx){ transOn=false; filt.frequency.cancelScheduledValues(ctx.currentTime); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.05); applyEcho(); } keyCents=keyTarget;
   SLOTS.forEach(sl=>stopSrc(sl,ctx?ctx.currentTime:0));
   playing=false; clearInterval(timer); uiQueue.length=0; uiStep=-1;
@@ -1382,7 +1383,7 @@ function drawTakes(){
 
 // ---------- UI ----------
 let curTab='play', mixSel=null;
-function showTab(t){ if(t!=='lib'&&hearSrc) hearStop(); curTab=t; if(t==='mix') drawDrums(); if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
+function showTab(t){ if(t!=='lib'&&hearSrc) hearStop(); curTab=t; if(t==='mix') drawDrums(); if(t==='fx') shotOptions(); if(t==='smp'){ drawSlots(); drawKit(); } if(t==='lib'){ drawLib(); libInfo(); drawTakes(); } document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('act',s.id==='tab-'+t)); document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===t)); dirty=true; }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 function buildGrid(){
   const g=$('grid'); g.innerHTML='';
@@ -1445,6 +1446,16 @@ function updXY(){ const d=$('xyDot'); if(!d) return; $('xy').style.outline=(kmod
 function radioMake(a){ const G=[1,0.95,2.55,6,7], x=Math.max(0,Math.min(1,a))*4, i=Math.min(3,Math.floor(x)); return G[i]+(G[i+1]-G[i])*(x-i); }
 function radioVals(a){ return [[rdHP.frequency,10*Math.pow(55,Math.pow(a,0.6))],[rdLP.frequency,20000*Math.pow(0.14,a)],[rdPK.gain,7*a*a],[rdG.gain,radioMake(a)]]; }
 function applyRadio(v){ if(!rdHP||!ctx) return; if(FX.radio&&(FX.radio.latch||FX.radio.held)) return; const t=ctx.currentTime; radioVals(v).forEach(([p,x])=>p.setTargetAtTime(x,t,0.03)); }
+// ---------- Shot: Sample-Ausschnitt einmal abspielen, an Plattenstopp, Radio und Filter vorbei ----------
+let shotSlot=-1, shotSrc=null;
+function shotOptions(){ const sel=$('shotSel'); if(!sel) return; const have=SLOTS.filter(s=>s.buf); if(shotSlot<0||!SLOTS[shotSlot]||!SLOTS[shotSlot].buf) shotSlot=have.length?have[0].k:-1;
+  sel.innerHTML=have.length?have.map(s=>`<option value="${s.k}"${s.k===shotSlot?' selected':''}>S${s.k+1} · ${s.name}</option>`).join(''):'<option value="-1">– erst ein Sample laden –</option>'; }
+function playShot(){ const sl=SLOTS[shotSlot]; if(!ctx||!sl||!sl.buf){ status.innerHTML='Erst im Samples-Tab ein Sample laden und den Ausschnitt mit ✂ zurechtschneiden.'; return; }
+  if(ctx.state!=='running') ctx.resume(); if(shotSrc){ try{ shotSrc.g.gain.setTargetAtTime(0,ctx.currentTime,0.01); shotSrc.s.stop(ctx.currentTime+0.06); }catch(e){} shotSrc=null; }
+  const beat=60/bpm, sd=beat/4, now=ctx.currentTime; let t=playing?nextTime+((4-step%4)%4)*sd:now+0.02; if(t<now+0.01) t+=beat;
+  const dur=Math.min(sl.dur-sl.start,loopSec(sl)), s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=sl.buf;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(tracks[10+sl.k].vol,t+0.008); g.gain.setValueAtTime(tracks[10+sl.k].vol,t+Math.max(0.01,dur-0.03)); g.gain.linearRampToValueAtTime(0,t+dur);
+  s.connect(g); g.connect(master); s.start(t,sl.start,dur); shotSrc={s,g}; const b=$('shotBtn'); b.classList.add('sel'); s.onended=()=>{ if(shotSrc&&shotSrc.s===s){ shotSrc=null; b.classList.remove('sel'); } }; }
 const FX={
   // Radio: wechselt auf dem nächsten Schlag und gleitet über ca. einen halben Schlag; kurz tippen = bleibt an, nochmal tippen = aus; halten = an, solange gedrückt
   radio:{ latch:false, ignoreUp:false, t0:0,
@@ -1458,19 +1469,23 @@ const FX={
         off(){ gateLG.gain.setValueAtTime(0,ctx.currentTime); gateG.gain.setValueAtTime(1,ctx.currentTime); }},
   throw:{on(){ echoSend.gain.setTargetAtTime(1,ctx.currentTime,0.01); dlyFb.gain.setTargetAtTime(0.86,ctx.currentTime,0.01); }, off(){ applyEcho(); }},
   // Plattenstopp: Teller bremst (Tonhöhe und Höhen fallen), loslassen = schneller Anlauf, kurz tippen = Stopp & Einsatz auf der nächsten Eins
-  stop:{T:0.7,t0:0,
+  stop:{T:0.7,t0:0,latched:false,releasing:false,
+    mark(){ const b=document.querySelector('#fxBtns [data-fx="stop"]'); if(b){ b.classList.toggle('sel',this.latched); b.textContent=this.latched?'Plattenstopp ■ (tippen = Einsatz)':'Plattenstopp'; } },
+    nextOne(after){ const sd=60/bpm/4; let tb=nextTime+((16-step)%16)*sd; while(tb<after) tb+=16*sd; return tb; },
     hold(prm,tt){ if(prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(tt); else prm.cancelScheduledValues(tt); },
     lpCurve(s0,s1,N){ return new Float32Array(N).map((_,k)=>{ const s=s0+(s1-s0)*k/(N-1); return Math.max(220,18000*s*s); }); },
-    on(){ const t=ctx.currentTime, T=this.T; this.t0=t;
+    on(){ if(this.latched){ this.releasing=true; return; } const t=ctx.currentTime, T=this.T; this.t0=t;
       const d=new Float32Array(48).map((_,k)=>Math.pow(k/47,2)*T/2);
       this.hold(tsD.delayTime,t); tsD.delayTime.setValueCurveAtTime(d,t+0.005,T);
       this.hold(tsLP.frequency,t); tsLP.frequency.setValueCurveAtTime(this.lpCurve(1,0,48),t+0.005,T);
       this.hold(tsG.gain,t); tsG.gain.setValueAtTime(1,t+0.005+T*0.7); tsG.gain.linearRampToValueAtTime(0,t+0.005+T); },
     reset(tt){ tsG.gain.setValueAtTime(0,tt); tsD.delayTime.setValueAtTime(0,tt+0.002); tsLP.frequency.setValueAtTime(20000,tt+0.002); tsG.gain.linearRampToValueAtTime(1,tt+0.012); },
     off(){ const now=ctx.currentTime, t=now+0.01, T=this.T, e=Math.min(T,t-this.t0), slow=e/T, Dr=slow*slow*T/2, beat=60/bpm, sd=beat/4;
-      if(t-this.t0<0.2){ // kurz getippt: ganz ausbremsen, Stille, Einsatz auf der nächsten Eins
-        let tb=nextTime+((16-step)%16)*sd; while(tb<this.t0+T+0.05) tb+=16*sd;
-        [tsD.delayTime,tsLP.frequency].forEach(p=>this.hold(p,tb-0.01)); this.hold(tsG.gain,tb-0.01); this.reset(tb); return; }
+      if(this.releasing){ // zweites Tippen: Einsatz auf der nächsten Eins
+        this.releasing=false; this.latched=false; const tb=this.nextOne(Math.max(now+0.02,this.t0+T+0.05));
+        [tsD.delayTime,tsLP.frequency,tsG.gain].forEach(p=>this.hold(p,tb-0.01)); this.reset(tb); this.mark(); status.innerHTML='Einsatz auf der nächsten Eins.'; return; }
+      if(t-this.t0<0.2){ // kurz getippt: ganz ausbremsen und stehen bleiben, bis nochmal getippt wird
+        this.latched=true; this.mark(); status.innerHTML='Platte steht – jetzt z. B. <b>Shot</b> spielen, dann Plattenstopp nochmal tippen = Einsatz auf der Eins.'; return; }
       [tsD.delayTime,tsLP.frequency,tsG.gain].forEach(p=>this.hold(p,t));
       if(slow<=0.12){ tsG.gain.linearRampToValueAtTime(0,t+0.01); this.reset(t+0.012); return; }
       let Tu=0.35; { const k=Math.ceil((Dr+0.12*slow)/beat), tu=2*(k*beat-Dr)/slow; if(tu>=0.2&&tu<=1.0) Tu=tu; }
@@ -1676,7 +1691,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.4.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.4.1'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
@@ -1826,6 +1841,7 @@ function rampStep(s){ if(!RAMP) return; if(RAMP.b0===null){ if(s!==0) return; RA
   const k=Math.min(1,((bar-RAMP.b0)*16+s)/(RAMP.bars*16)); P.tempo=RAMP.from+(RAMP.to-RAMP.from)*k; bpm=P.tempo*P.speed;
   if(s===0){ updateDelayTime(); $('bpm').value=Math.round(bpm); dirty=true; } if(k>=1){ P.tempo=Math.round(RAMP.to*10)/10; RAMP=null; applySpeed(); showKnob(); status.innerHTML=`Tempo-Fahrt fertig: ${Math.round(bpm)} BPM.`; } }
 
+$('shotSel').onchange=e=>{ shotSlot=+e.target.value; }; $('shotBtn').onclick=()=>{ if(!ctx) initAudio(); playShot(); };
 drawLocks(); drawProg(); setTimeout(()=>atmoList().then(()=>{ if(curTab==='mix') drawDrums(); }),500);
 $('mmVol').onclick=()=>setMixMode('vol'); $('mmKn').onclick=()=>setMixMode('kn'); $('mmLen').onclick=()=>setMixMode('len'); $('mmPit').onclick=()=>setMixMode('pit');
 drawSlots(); buildGrid(); buildMixer(); showTab('play'); songUI(); refreshActive(); showKnob(); requestAnimationFrame(render);
