@@ -2,6 +2,10 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.0.1 – 2026-12-14
+
+- Bandstopp ersetzt durch **Plattenstopp**: halten = Teller bremst (Tonhöhe fällt, Klang wird dumpfer), loslassen = schneller Anlauf auf dem Schlag, kurz tippen = Stopp und Einsatz auf der nächsten Eins
+
 ## 1.0.0 – 2026-12-14
 
 Erste versionierte Fassung. Enthält alles bis hierher, unter anderem:

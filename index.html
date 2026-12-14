@@ -171,7 +171,7 @@
   <section class="tab" id="tab-fx">
     <div id="xyWrap"><div id="xy" aria-label="XY-Feld: links/rechts Filter, unten/oben Echo"><div id="xyDot"></div>
       <span class="xyl" style="left:8px;bottom:6px">Filter zu</span><span class="xyl" style="right:8px;bottom:6px">Filter auf</span><span class="xyl" style="left:8px;top:6px">viel Echo</span><label id="xyBackL" title="Nach dem Loslassen zurückgleiten"><input type="checkbox" id="xyBack" hidden>↺</label></div></div>
-    <div id="fxBtns"><button data-fx="gate">Gate 1/16</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop">Bandstopp</button></div>
+    <div id="fxBtns"><button data-fx="gate">Gate 1/16</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop" title="Halten = Platte bremst, loslassen = läuft an; kurz tippen = Stopp und Einsatz auf der Eins">Plattenstopp</button></div>
     <div class="drow" style="padding:4px 12px"><button id="halfBtn" title="Kick und Snare in halber Zeit, ab dem nächsten Takt">½ Halftime</button></div>
     <div class="drow" style="padding:4px 12px"><b>Tempo-Fahrt</b><input type="number" inputmode="decimal" id="rampTo" min="40" max="240" value="70" style="width:70px" aria-label="Ziel-Tempo"><span class="lbl">BPM über</span><select id="rampBars"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select><span class="lbl">Takte</span><button id="rampGo">▶ Los</button></div>
     <div id="knobs"></div>
@@ -208,7 +208,7 @@
     </details>
     <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
-      <b>FX:</b> XY-Feld = Filter und Echo. Gate, Echo-Wurf und Bandstopp wirken, solange du drückst.<br>
+      <b>FX:</b> XY-Feld = Filter und Echo. Gate und Echo-Wurf wirken, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an, kurz tippen = Stopp und Einsatz auf der nächsten Eins.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
       <b>Tasten:</b> 1–8 Spuren, 9 Vinyl, 0 Regen, Q W E R Samples, Pfeile Drehregler, M nächster Regler.</div>
   </section>
@@ -287,7 +287,7 @@ function degToSemi(d){ if(tuning7) return d*12/7; const o=Math.floor(d/7), r=((d
 let kit='lofi', tracks=LOFI.map(t=>({...t,on:!!t.on,vol:1,vars:JSON.parse(JSON.stringify(t.vars))})), SCENES=KITS.lofi.scenes, MUTABLE=KITS.lofi.mut, tuning7=false;
 let bpm=78, root=0, keyCents=0, keyTarget=0, keyRate=0, transOn=false, scene=0, pendScene=null, mutate=false;
 let active=tracks.map(t=>t.vars[0]);
-let recDest=null, warmLo=null, warmHi=null, pumpG=null, crIn=null, crDry=null, crWet=null, crSh=null, gateG=null, gateL=null, gateLG=null, tsD=null, tsG=null, reedWave=null, hissG=null, wob=null, wobG=null, revSend=null, ctx=null, filt, comp, master, dly, dlyFb, echoSend, noiseBuf;
+let recDest=null, warmLo=null, warmHi=null, pumpG=null, crIn=null, crDry=null, crWet=null, crSh=null, gateG=null, gateL=null, gateLG=null, tsD=null, tsG=null, tsLP=null, reedWave=null, hissG=null, wob=null, wobG=null, revSend=null, ctx=null, filt, comp, master, dly, dlyFb, echoSend, noiseBuf;
 let playing=false, nextTime=0, step=0, bar=0, timer=null;
 const solo=new Set(), pending=new Set(), uiQueue=[]; let uiStep=-1, uiBar=0, dirty=true, gridDirty=true;
 const P={tune:0, cutoff:4500, echo:0.3, hall:0.5, swing:0.22, etime:3, master:0.85, tempo:78, crunch:0, speed:1, pump:0, warm:0};
@@ -322,7 +322,8 @@ function initAudio(){
   applyCrunch(); applyWarm();
   gateG=ctx.createGain(); gateG.gain.value=1; gateL=ctx.createOscillator(); gateL.type='square'; gateL.frequency.value=bpm/60*4; gateLG=ctx.createGain(); gateLG.gain.value=0; gateL.connect(gateLG); gateLG.connect(gateG.gain); gateL.start();
   tsD=ctx.createDelay(4); tsD.delayTime.value=0; tsG=ctx.createGain(); tsG.gain.value=1;
-  comp.connect(gateG); gateG.connect(tsD); tsD.connect(tsG); tsG.connect(master);
+  tsLP=ctx.createBiquadFilter(); tsLP.type='lowpass'; tsLP.frequency.value=20000; tsLP.Q.value=0.5;
+  comp.connect(gateG); gateG.connect(tsD); tsD.connect(tsLP); tsLP.connect(tsG); tsG.connect(master);
   { const l=ctx.createOscillator(); l.frequency.value=0.55; wobG=ctx.createGain(); wobG.gain.value=0; l.connect(wobG); wobG.connect(wob.delayTime); l.start(); } master.connect(ctx.destination);
   dly=ctx.createDelay(2); dlyFb=ctx.createGain();
   const dlyF=ctx.createBiquadFilter(); dlyF.type='bandpass'; dlyF.frequency.value=1100; dlyF.Q.value=0.7;
@@ -1387,19 +1388,26 @@ const FX={
   gate:{on(){ gateL.frequency.setValueAtTime(bpm/60*4,ctx.currentTime); gateG.gain.setValueAtTime(0.5,ctx.currentTime); gateLG.gain.setValueAtTime(0.5,ctx.currentTime); },
         off(){ gateLG.gain.setValueAtTime(0,ctx.currentTime); gateG.gain.setValueAtTime(1,ctx.currentTime); }},
   throw:{on(){ echoSend.gain.setTargetAtTime(1,ctx.currentTime,0.01); dlyFb.gain.setTargetAtTime(0.86,ctx.currentTime,0.01); }, off(){ applyEcho(); }},
-  // Bandstopp: bremst ab wie ein Tape; beim Loslassen läuft es wieder an – Anlauf so gewählt, dass der Groove auf dem Schlag weitergeht
-  stop:{T:1.1,t0:0,on(){ const t=ctx.currentTime, T=this.T, c=new Float32Array(48).map((_,k)=>Math.pow(k/47,2)*T/2); this.t0=t;
-          const hold=(prm,tt)=>{ if(prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(tt); else prm.cancelScheduledValues(tt); };
-          hold(tsD.delayTime,t); tsD.delayTime.setValueCurveAtTime(c,t+0.005,T); hold(tsG.gain,t); tsG.gain.linearRampToValueAtTime(0,t+T); },
-        off(){ const t=ctx.currentTime+0.01, T=this.T, e=Math.min(T,t-this.t0), Dr=Math.pow(e/T,2)*T/2, slow=e/T, beat=60/bpm;
-          const hold=(prm,tt)=>{ if(prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(tt); else prm.cancelScheduledValues(tt); };
-          hold(tsD.delayTime,t); hold(tsG.gain,t);
-          let Tu=0.9, aligned=false;
-          if(slow>0.15){ const k=Math.ceil((Dr+0.25*slow)/beat); const tu=2*(k*beat-Dr)/slow; if(tu>=0.4&&tu<=2.6){ Tu=tu; aligned=true; } }
-          if(slow<=0.15){ tsG.gain.linearRampToValueAtTime(0,t+0.012); tsD.delayTime.setValueAtTime(0,t+0.014); tsG.gain.linearRampToValueAtTime(1,t+0.04); return; }
-          const c=new Float32Array(64).map((_,k)=>{ const x=k/63*Tu; return Dr+slow*(x-x*x/(2*Tu)); });
-          tsD.delayTime.setValueCurveAtTime(c,t,Tu); tsG.gain.linearRampToValueAtTime(1,t+Tu*0.6);
-          const te=t+Tu+0.01; tsG.gain.setValueAtTime(1,te); tsG.gain.linearRampToValueAtTime(0,te+0.012); tsD.delayTime.setValueAtTime(0,te+0.014); tsG.gain.linearRampToValueAtTime(1,te+0.035); }}
+  // Plattenstopp: Teller bremst (Tonhöhe und Höhen fallen), loslassen = schneller Anlauf, kurz tippen = Stopp & Einsatz auf der nächsten Eins
+  stop:{T:0.7,t0:0,
+    hold(prm,tt){ if(prm.cancelAndHoldAtTime) prm.cancelAndHoldAtTime(tt); else prm.cancelScheduledValues(tt); },
+    lpCurve(s0,s1,N){ return new Float32Array(N).map((_,k)=>{ const s=s0+(s1-s0)*k/(N-1); return Math.max(220,18000*s*s); }); },
+    on(){ const t=ctx.currentTime, T=this.T; this.t0=t;
+      const d=new Float32Array(48).map((_,k)=>Math.pow(k/47,2)*T/2);
+      this.hold(tsD.delayTime,t); tsD.delayTime.setValueCurveAtTime(d,t+0.005,T);
+      this.hold(tsLP.frequency,t); tsLP.frequency.setValueCurveAtTime(this.lpCurve(1,0,48),t+0.005,T);
+      this.hold(tsG.gain,t); tsG.gain.setValueAtTime(1,t+0.005+T*0.7); tsG.gain.linearRampToValueAtTime(0,t+0.005+T); },
+    reset(tt){ tsG.gain.setValueAtTime(0,tt); tsD.delayTime.setValueAtTime(0,tt+0.002); tsLP.frequency.setValueAtTime(20000,tt+0.002); tsG.gain.linearRampToValueAtTime(1,tt+0.012); },
+    off(){ const now=ctx.currentTime, t=now+0.01, T=this.T, e=Math.min(T,t-this.t0), slow=e/T, Dr=slow*slow*T/2, beat=60/bpm, sd=beat/4;
+      if(t-this.t0<0.2){ // kurz getippt: ganz ausbremsen, Stille, Einsatz auf der nächsten Eins
+        let tb=nextTime+((16-step)%16)*sd; while(tb<this.t0+T+0.05) tb+=16*sd;
+        [tsD.delayTime,tsLP.frequency].forEach(p=>this.hold(p,tb-0.01)); this.hold(tsG.gain,tb-0.01); this.reset(tb); return; }
+      [tsD.delayTime,tsLP.frequency,tsG.gain].forEach(p=>this.hold(p,t));
+      if(slow<=0.12){ tsG.gain.linearRampToValueAtTime(0,t+0.01); this.reset(t+0.012); return; }
+      let Tu=0.35; { const k=Math.ceil((Dr+0.12*slow)/beat), tu=2*(k*beat-Dr)/slow; if(tu>=0.2&&tu<=1.0) Tu=tu; }
+      const d=new Float32Array(48).map((_,k)=>{ const x=k/47*Tu; return Dr+slow*(x-x*x/(2*Tu)); });
+      tsD.delayTime.setValueCurveAtTime(d,t,Tu); tsLP.frequency.setValueCurveAtTime(this.lpCurve(1-slow,1,48),t,Tu); tsG.gain.linearRampToValueAtTime(1,t+Math.min(0.08,Tu*0.3));
+      const te=t+Tu+0.005; tsG.gain.setValueAtTime(1,te); tsG.gain.linearRampToValueAtTime(0,te+0.01); this.reset(te+0.012); }}
 };
 document.querySelectorAll('#fxBtns button').forEach(b=>{
   const fx=FX[b.dataset.fx]; let on=false;
@@ -1599,7 +1607,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.0.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.0.1'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
