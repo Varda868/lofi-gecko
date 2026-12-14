@@ -210,7 +210,7 @@
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
       <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an, kurz tippen = Stopp und Einsatz auf der nächsten Eins.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
-      <b>Tasten:</b> 1–8 Spuren, 9 Vinyl, 0 Regen, Q W E R Samples, Pfeile Drehregler, M nächster Regler.</div>
+      <b>Tasten:</b> 1–8 Spuren, 9 Vinyl, 0 Atmo, Q W E R Samples, Pfeile Drehregler, M nächster Regler.</div>
   </section>
 </main>
 <div id="status">Start tippen, dann Pads antippen oder halten.</div>
@@ -257,7 +257,7 @@ const LOFI=[
       {pat:'......x.x.x...........x.x.x.....',notes:{6:22,8:19,10:17,22:17,24:15,26:12}}]},
   {name:'Sänger',  type:'lamM', vars:[0,1,2,3].map(i=>({pat:'x'+'.'.repeat(31),notes:{0:i}}))},
   {name:'Vinyl', type:'crackle', on:true, vars:[0,1,2,3].map(()=>({pat:'x'.repeat(16)}))},
-  {name:'Regen',    type:'rain', vars:[0,1,2,3].map(()=>({pat:'x'+'.'.repeat(15)}))},
+  {name:'Atmo',    type:'rain', vars:[0,1,2,3].map(()=>({pat:'x'+'.'.repeat(15)}))},
   ...[0,1,2,3].map(k=>({name:'Sample '+(k+1), type:'loop', slot:k, vars:[0,1,2,3].map(()=>({pat:'.'.repeat(16)}))}))
 ];
 const KITS={
@@ -312,7 +312,7 @@ function initAudio(){
   { const sh=ctx.createWaveShaper(), c=new Float32Array(1024); for(let i=0;i<1024;i++){ const x=i/511.5-1; c[i]=Math.tanh(2.2*x)/Math.tanh(2.2); } sh.curve=c; sh.oversample='2x';
     const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5200; lp.Q.value=0.4; const hs=ctx.createBiquadFilter(); hs.type='lowshelf'; hs.frequency.value=180; hs.gain.value=2;
     drumBus=ctx.createGain(); drumBus.gain.value=0.85; drumBus.connect(sh); sh.connect(lp); lp.connect(hs); hs.connect(filt); }
-  rainBus=ctx.createGain(); rainBus.gain.value=0; RAIN.on=false; RAIN.until=0;
+  rainBus=ctx.createGain(); rainBus.gain.value=0; rainBus.connect(filt); RAIN.on=false; RAIN.until=0;
   try{ recDest=ctx.createMediaStreamDestination(); master.connect(recDest); }catch(e){ recDest=null; }
   wob=ctx.createDelay(0.05); wob.delayTime.value=0.006;
   // Kette: Filter → Wärme (Kipp-EQ) → Pumpen → Crunch (Sättigung + Bitreduktion) → Bandleiern → Kompressor
@@ -357,9 +357,10 @@ let rainBus=null, drumBus=null, curOut=null, curDrum=null; const OUT=()=>curOut|
 function rainStep(tr,i,s,t){
   if(!rainBus) return; const want=tr.on&&!(solo.size&&!solo.has(i));
   if(want!==RAIN.on){ RAIN.on=want; const g=rainBus.gain, cur=g.value; g.cancelScheduledValues(t); g.setValueAtTime(cur,t);
-    const F=want?RAIN.IN*(1-cur):RAIN.OUT*cur; g.linearRampToValueAtTime(want?1:0,t+Math.max(0.05,F)); RAIN.until=want?Infinity:t+F+0.1;
-    if(want&&s!==0) VOICES.rain(t,tr.vol,0,0,(16-s)/16); }
-  if(s===0&&(RAIN.on||t<RAIN.until)) VOICES.rain(t,tr.vol);
+    const AG=ASEL==='nacht'?2.5:ASEL==='regen'?3:1, c=Math.min(1,cur/AG), F=want?RAIN.IN*(1-c):RAIN.OUT*c; g.linearRampToValueAtTime(want?AG:0,t+Math.max(0.05,F)); RAIN.until=want?Infinity:t+F+0.1;
+    if(want&&s!==0&&(ASEL==='regen'||ASEL==='nacht')) (ASEL==='nacht'?nightBar:VOICES.rain)(t,tr.vol,0,0,(16-s)/16); }
+  if(ASEL!=='regen'&&ASEL!=='nacht'){ atmoFile(t,tr.vol); return; }
+  if(s===0&&(RAIN.on||t<RAIN.until)) (ASEL==='nacht'?nightBar:VOICES.rain)(t,tr.vol);
 }
 function noise(t,v,dur,type,freq,Q=1,send=0,dest=null){
   const s=ctx.createBufferSource(); s.buffer=noiseBuf;
@@ -605,7 +606,7 @@ async function start(){
   const b=$('play'); b.textContent='■ Stop'; b.classList.add('stop');
   try{ if('wakeLock' in navigator) wakeLock=await navigator.wakeLock.request('screen'); }catch(e){}
 }
-function stop(){ if(FX.radio) FX.radio.reset(); if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
+function stop(){ if(ctx) atmoStop(); if(FX.radio) FX.radio.reset(); if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
   if(transOn&&ctx){ transOn=false; filt.frequency.cancelScheduledValues(ctx.currentTime); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.05); applyEcho(); } keyCents=keyTarget;
   SLOTS.forEach(sl=>stopSrc(sl,ctx?ctx.currentTime:0));
   playing=false; clearInterval(timer); uiQueue.length=0; uiStep=-1;
@@ -1157,9 +1158,12 @@ function drawDrums(){ const box=$('drumSel'); if(!box) return; const L={kick:'Ki
   box.innerHTML=`<div class="drow"><button id="hhBtn" class="${hhPrev?'sel':''}">☕ Lofi-Hip-Hop</button><span class="lbl">ein Tipp: Rhodes, Boom-Bap, Swing</span></div>
    <div class="drow"><b>Akkord</b>${Object.entries(CHORDS).map(([v,l])=>`<button data-c="${v}" class="${CSEL.chord===v?'sel':''}">${l}</button>`).join('')}</div>
    <div class="drow"><b>Bass</b>${Object.entries(BNAMES).map(([v,l])=>`<button data-b="${v}" class="${BSEL===v?'sel':''}">${l}</button>`).join('')}</div>
+   <div class="drow"><b>Atmo</b>${[['nacht','Isan-Nacht'],['regen','Regen'],...ATMOLIST.map(f=>[f.id,f.label||f.name])].map(([v,l])=>`<button data-at="${v}" class="${ASEL===v?'sel':''}">${l}</button>`).join('')}<button id="atmoLoad">＋ laden</button><input type="file" id="atmoFile" accept="audio/*" hidden></div>
    <div class="drow"><b>Melodie</b>${Object.entries(MNAMES).map(([v,l])=>`<button data-m="${v}" class="${MSEL===v?'sel':''}">${l}</button>`).join('')}</div>`+
    '<div class="kh"><b>Drum-Klänge</b><span>wechselt ab dem nächsten Schlag</span></div>'+Object.keys(L).map(k=>`<div class="drow"><b>${L[k]}</b>${Object.keys(DNAMES[k]).map(v=>`<button data-d="${k}" data-v="${v}" class="${DSEL[k]===v?'sel':''}">${DNAMES[k][v]}</button>`).join('')}${KIT[k]?`<button data-d="${k}" data-v="song" class="${DSEL[k]==='song'?'sel':''}">Song</button>`:''}</div>`).join('');
   $('hhBtn').onclick=toggleHipHop;
+  $('atmoLoad').onclick=()=>$('atmoFile').click(); $('atmoFile').onchange=e=>{ if(e.target.files[0]) loadAtmo(e.target.files[0]); };
+  box.querySelectorAll('button[data-at]').forEach(b=>b.onclick=async()=>{ if(ctx) atmoStop(); ASEL=b.dataset.at; if(ASEL!=='nacht'&&ASEL!=='regen'){ if(!ctx) initAudio(); await atmoBuf(ASEL); } if(rainBus&&RAIN.on){ rainBus.gain.cancelScheduledValues(ctx.currentTime); rainBus.gain.setTargetAtTime(ASEL==='nacht'?2.5:ASEL==='regen'?3:1,ctx.currentTime,0.2); } drawDrums(); });
   const once=f=>{ if(!playing){ if(!ctx) initAudio(); ctx.resume&&ctx.resume(); f(ctx.currentTime+0.03); } };
   box.querySelectorAll('button[data-b]').forEach(b=>b.onclick=()=>{ BSEL=b.dataset.b; drawDrums(); once(t=>BSEL==='rund'?VOICES.rbass(t,1,0,4):bassVoice(BSEL,t,1,0,4)); });
   box.querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>{ MSEL=b.dataset.m; drawDrums(); once(t=>MSEL==='phin'?VOICES.phin(t,1,15,2):melVoice(MSEL,t,1,15,4)); });
@@ -1271,7 +1275,7 @@ async function libInfo(){
 }
 function captureSet(name){
   return {id:'set-'+Date.now(),name,created:Date.now(),bpm,root,tune:P.tune,keyLock,P:{...P},scene,sxfade:$('sxfade').value,
-    tracks:tracks.map(t=>({on:t.on,vol:t.vol,knead:t.knead||0,len:t.len||0,pitch:t.pitch||0,vars:GEN[t.type]?t.vars:undefined})), gen:{prog,bsel:BSEL,msel:MSEL,half:HALF},
+    tracks:tracks.map(t=>({on:t.on,vol:t.vol,knead:t.knead||0,len:t.len||0,pitch:t.pitch||0,vars:GEN[t.type]?t.vars:undefined})), gen:{prog,bsel:BSEL,msel:MSEL,half:HALF,atmo:ASEL},
     slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,through:!!s.through,mel:{inst:s.inst,ans:!!s.ans,snap:s.snap!==false,harm:s.harm||0}}:null),
     chops:{slot:chopSlot,bars:chopBars,pitch:CP.pitch,list:chops,pat:{bars:chopPat.bars,ev:chopPat.ev}},
     kit:{slot:kitSlot,on:kitOn,KIT,sel:{...DSEL},chord:CSEL.chord}, song:{init:SONG.init,ev:SONG.ev,len:SONG.len}};
@@ -1284,7 +1288,7 @@ async function applySet(st){
   root=st.root||0; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=st.keyLock||null; setKeyTarget();
   $('sxfade').value=st.sxfade||'soft'; $('squant').value=$('sxfade').value==='soft'?'cycle2':'bar';
   scene=st.scene||0; pendScene=null; (st.tracks||[]).forEach((t,i)=>{ if(tracks[i]){ tracks[i].on=t.on; tracks[i].vol=t.vol; tracks[i].knead=t.knead||0; tracks[i].len=t.len||0; tracks[i].pitch=t.pitch||0; tracks[i].vars=JSON.parse(JSON.stringify(t.vars||LOFI[i].vars)); } });
-  { const g=st.gen||{}; prog=g.prog||0; pendProg=null; progStart=0; BSEL=g.bsel||'rund'; MSEL=g.msel||'phin'; HALF=!!g.half; pendHalf=null; drawProg(); $('halfBtn').classList.toggle('sel',HALF); $('halfBtn').textContent=HALF?'½ Halftime an':'½ Halftime'; }
+  { const g=st.gen||{}; prog=g.prog||0; pendProg=null; progStart=0; BSEL=g.bsel||'rund'; MSEL=g.msel||'phin'; if(ctx) atmoStop(); ASEL=g.atmo||'nacht'; HALF=!!g.half; pendHalf=null; drawProg(); $('halfBtn').classList.toggle('sel',HALF); $('halfBtn').textContent=HALF?'½ Halftime an':'½ Halftime'; }
   const c=st.chops||{}; chopSlot=c.slot??-1; chopBars=c.bars||1; CP.pitch=c.pitch||0; chops=c.list||[]; chopPat.bars=(c.pat&&c.pat.bars)||2; chopPat.ev=(c.pat&&c.pat.ev)||{}; chopPat.on=false;
   const kt=st.kit||{}; kitSlot=kt.slot??-1; KIT=kt.KIT||{}; CSEL.chord=kt.chord||'khaen'; hhPrev=null; if(kt.sel) Object.assign(DSEL,kt.sel); else setAllSong(!!kt.on); syncKitOn(); drawDrums();
   const sg=st.song||{}; Object.assign(SONG,{init:sg.init||null,ev:sg.ev||[],len:sg.len||0,rec:false,play:false,arm:null});
@@ -1672,7 +1676,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.3.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.4.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
@@ -1764,6 +1768,54 @@ function melVoice(kind,t,v,n,len){ const fr=hz(220,n), g=ctx.createGain(), mg=ct
     g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v*0.05,t+0.01); g.gain.setValueAtTime(v*0.045,t+dur); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.1); } }
 function dnoiseTo(t,v,att,dec,type,f,Q,dest){ const s=ctx.createBufferSource(); s.buffer=noiseBuf; const fl=ctx.createBiquadFilter(); fl.type=type; fl.frequency.value=f; fl.Q.value=Q||0.7;
   const g=ctx.createGain(); env(g,t,v,dec,att); s.connect(fl); fl.connect(g); g.connect(dest); s.start(t,Math.random()*0.5); s.stop(t+att+dec+0.05); }
+
+// ---------- Atmo: nachgebaute Isan-Nacht, Regen oder eigene Aufnahme (läuft frei, nicht im Takt) ----------
+let ASEL='nacht'; const ATMOBUF={}; let atmoSrc=null, atmoId=null, ATMOLIST=[];
+function nightBar(t,v,_n,_l,fr){ const d=(fr||1)*16*60/bpm/4, B=rainBus||filt;
+  const tone=(tt,f,dur,a,pan)=>{ const o=ctx.createOscillator(), g=ctx.createGain(), p=ctx.createStereoPanner?ctx.createStereoPanner():null; o.frequency.value=f; g.gain.setValueAtTime(0,tt); g.gain.linearRampToValueAtTime(a,tt+dur*0.4); g.gain.linearRampToValueAtTime(0,tt+dur);
+    o.connect(g); if(p){ p.pan.value=pan; g.connect(p); p.connect(B); } else g.connect(B); o.start(tt); o.stop(tt+dur+0.01); };
+  // Grillen: Zirp aus 3–4 Pulsen, jede Grille mit eigener Tonhöhe, eigenem Takt und Platz
+  if(!nightBar.cr) nightBar.cr=[0,1,2,3].map(()=>({f:4100+Math.random()*1100,per:0.45+Math.random()*0.45,n:3+Math.floor(Math.random()*2),pan:Math.random()*1.6-0.8,ph:Math.random()}));
+  nightBar.cr.forEach(c=>{ for(let x=c.ph*c.per;x<d;x+=c.per*(0.93+Math.random()*0.14)){ for(let k=0;k<c.n;k++) tone(t+x+k*0.046,c.f,0.016,v*0.13,c.pan); } });
+  // Baumgrille: leiser Triller
+  { const o=ctx.createOscillator(), am=ctx.createOscillator(), ag=ctx.createGain(), g=ctx.createGain(); o.frequency.value=3000; am.type='square'; am.frequency.value=46; ag.gain.value=0.5; g.gain.value=0.5;
+    const e=ctx.createGain(); e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(v*0.03,t+0.3); e.gain.setValueAtTime(v*0.03,t+d-0.1); e.gain.linearRampToValueAtTime(0,t+d+0.2);
+    am.connect(ag); ag.connect(g.gain); o.connect(g); g.connect(e); e.connect(B); o.start(t); am.start(t); o.stop(t+d+0.25); am.stop(t+d+0.25); }
+  // Frösche: knarrende Pulsfolgen, nah oder fern
+  const nf=Math.random()<0.7?1+Math.floor(Math.random()*2):0;
+  for(let q=0;q<nf;q++){ const tt=t+Math.random()*Math.max(0.1,d-0.6), f=380+Math.random()*320, dur=0.25+Math.random()*0.25, far=Math.random()<0.5;
+    const o=ctx.createOscillator(), am=ctx.createOscillator(), ag=ctx.createGain(), g=ctx.createGain(), bp=ctx.createBiquadFilter(), e=ctx.createGain();
+    o.type='sawtooth'; o.frequency.value=f; am.frequency.value=18+Math.random()*10; ag.gain.value=0.5; g.gain.value=0.5; bp.type='bandpass'; bp.frequency.value=far?f*1.2:f*2; bp.Q.value=far?2:1.2;
+    e.gain.setValueAtTime(0,tt); e.gain.linearRampToValueAtTime(v*(far?0.06:0.12),tt+0.02); e.gain.setValueAtTime(v*(far?0.06:0.12),tt+dur-0.05); e.gain.linearRampToValueAtTime(0,tt+dur);
+    am.connect(ag); ag.connect(g.gain); o.connect(g); g.connect(bp); bp.connect(e); e.connect(B); [o,am].forEach(x=>{ x.start(tt); x.stop(tt+dur+0.02); }); }
+  // Gecko ruft selten „tuk-kae“
+  if(Math.random()<0.05){ const t0=t+Math.random()*Math.max(0.1,d-1.2); [0,0.32,0.64].forEach(k=>[[700,520,0.16,0],[560,420,0.22,0.23]].forEach(([f0,f1,dd,o2])=>{ const tt=t0+k*1.3+o2, o=ctx.createOscillator(), e=ctx.createGain(), bp=ctx.createBiquadFilter();
+      o.type='square'; o.frequency.setValueAtTime(f0,tt); o.frequency.linearRampToValueAtTime(f1,tt+dd); bp.type='bandpass'; bp.frequency.value=900; bp.Q.value=1; e.gain.setValueAtTime(0,tt); e.gain.linearRampToValueAtTime(v*0.08,tt+0.03); e.gain.linearRampToValueAtTime(0,tt+dd);
+      o.connect(bp); bp.connect(e); e.connect(B); o.start(tt); o.stop(tt+dd+0.02); })); }
+  noise(t,v*0.02,d+0.2,'lowpass',500,0.7,0,B);
+}
+async function atmoBuf(id){ if(ATMOBUF[id]) return ATMOBUF[id]; const p=await libGet('pcm',id); if(!p) return null; const i16=new Int16Array(p.data), b=ctx.createBuffer(1,i16.length,SR_S), d=b.getChannelData(0); for(let i=0;i<i16.length;i++) d[i]=i16[i]/32768; ATMOBUF[id]=b; return b; }
+function atmoStop(t){ if(atmoSrc){ try{ atmoSrc.stop((t||ctx.currentTime)+0.05); }catch(e){} atmoSrc=null; atmoId=null; } }
+function atmoFile(t,v){ const live=RAIN.on||t<RAIN.until;
+  if(!live){ atmoStop(t); return; } if(atmoSrc&&atmoId===ASEL) return;
+  const b=ATMOBUF[ASEL]; if(!b){ atmoBuf(ASEL); return; }
+  atmoStop(t); const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; g.gain.value=v*1.2; s.connect(g); g.connect(rainBus||filt); s.start(t,Math.random()*b.duration*0.5); atmoSrc=s; atmoId=ASEL; }
+async function loadAtmo(file){
+  if(!ctx) initAudio(); status.innerHTML=`Lade Atmo <b>${file.name}</b> …`;
+  try{ let blob=file; const MAXS=150;
+    // lange MP3s nur ausschnittweise dekodieren (Speicher!): Länge über das Audio-Element, dann ca. 2,5 Minuten ab 10 % herausschneiden
+    if(/mp3|mpeg/i.test(file.type+file.name)&&file.size>6e6){ const dur=await new Promise(res=>{ const a=new Audio(); a.preload='metadata'; a.onloadedmetadata=()=>res(a.duration); a.onerror=()=>res(0); a.src=URL.createObjectURL(file); });
+      if(dur>MAXS){ const bps=file.size/dur, off=Math.floor(Math.min(dur*0.1,dur-MAXS)*bps); blob=file.slice(off,off+Math.floor((MAXS+5)*bps)); } }
+    const dec=await ctx.decodeAudioData(await blob.arrayBuffer()), X=2, len=Math.min(dec.duration,120+X);
+    const oc=new OfflineAudioContext(1,Math.ceil(len*SR_S),SR_S), s=oc.createBufferSource(); s.buffer=dec; s.connect(oc.destination); s.start(0,Math.min(1,dec.duration*0.02),len);
+    const r=await oc.startRendering(), x=r.getChannelData(0), Lx=Math.floor(X*SR_S), L=x.length-Lx, b=ctx.createBuffer(1,L,SR_S), y=b.getChannelData(0); y.set(x.subarray(0,L));
+    for(let i=0;i<Lx;i++){ const k=i/Lx; y[i]=x[i]*k+x[L+i]*(1-k); }   // weicher Übergang am Loop-Ende
+    { let s=0,pk=1e-6; for(let i=0;i<L;i++){ s+=y[i]*y[i]; pk=Math.max(pk,Math.abs(y[i])); } const g=Math.min(0.08/Math.sqrt(s/L+1e-12),0.9/pk); for(let i=0;i<L;i++) y[i]*=g; }   // auf gleiche Lautstärke bringen
+    const nm=file.name.replace(/\.[^.]+$/,'').replace(/^[0-9a-f]{8}-/,'').replace(/[-_]+/g,' ').replace(/\b\d{4,}\b/g,'').trim().slice(0,40)||'Atmo';
+    const id=await libSaveBuffer('atmo '+nm,b,{name:nm,bpm:0}); const f=await libGet('files',id); if(f){ f.atmo=true; f.label=f.label||nm.slice(0,20); await libPut('files',f); }
+    ATMOBUF[id]=b; ASEL=id; await atmoList(); drawDrums(); status.innerHTML=`Atmo <b>${nm}</b> geladen (${Math.round(L/SR_S)} s, im Archiv gespeichert) – Pad <b>Atmo</b> schaltet sie ein.`;
+  }catch(e){ status.innerHTML='Atmo konnte nicht gelesen werden ('+file.name+').'; } }
+async function atmoList(){ try{ ATMOLIST=(await libAll('files')).filter(f=>f.atmo).sort((a,b)=>a.created-b.created); }catch(e){ ATMOLIST=[]; } }
 // ---------- Halftime & Tempo-Fahrt ----------
 let HALF=false, pendHalf=null, RAMP=null;
 $('halfBtn').onclick=()=>{ const want=!(pendHalf??HALF); if(playing){ pendHalf=want; } else HALF=want; $('halfBtn').classList.toggle('sel',want); $('halfBtn').textContent=want?'½ Halftime an':'½ Halftime'; status.innerHTML=want?'Halftime ab dem nächsten Takt: Kick und Snare in halber Zeit.':'Halftime aus ab dem nächsten Takt.'; };
@@ -1774,7 +1826,7 @@ function rampStep(s){ if(!RAMP) return; if(RAMP.b0===null){ if(s!==0) return; RA
   const k=Math.min(1,((bar-RAMP.b0)*16+s)/(RAMP.bars*16)); P.tempo=RAMP.from+(RAMP.to-RAMP.from)*k; bpm=P.tempo*P.speed;
   if(s===0){ updateDelayTime(); $('bpm').value=Math.round(bpm); dirty=true; } if(k>=1){ P.tempo=Math.round(RAMP.to*10)/10; RAMP=null; applySpeed(); showKnob(); status.innerHTML=`Tempo-Fahrt fertig: ${Math.round(bpm)} BPM.`; } }
 
-drawLocks(); drawProg();
+drawLocks(); drawProg(); setTimeout(()=>atmoList().then(()=>{ if(curTab==='mix') drawDrums(); }),500);
 $('mmVol').onclick=()=>setMixMode('vol'); $('mmKn').onclick=()=>setMixMode('kn'); $('mmLen').onclick=()=>setMixMode('len'); $('mmPit').onclick=()=>setMixMode('pit');
 drawSlots(); buildGrid(); buildMixer(); showTab('play'); songUI(); refreshActive(); showKnob(); requestAnimationFrame(render);
 }

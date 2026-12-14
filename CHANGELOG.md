@@ -2,6 +2,12 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.4.0 – 2026-12-14
+
+- Pad **Regen** heißt jetzt **Atmo**; Auswahl im Mixer: nachgebaute **Isan-Nacht** (Grillen, Baumgrille, Frösche, seltener Gecko), Regen oder **eigene Aufnahmen** (＋ laden)
+- Geladene Atmos: lange MP3s werden speicherschonend ausschnittweise gelesen, auf 2 Minuten gekürzt, mit weichem Loop-Übergang und auf gleiche Lautstärke gebracht; im Archiv gespeichert (nicht im Repo)
+- Fehler behoben: Regen war seit dem weichen Ein-/Ausblenden stumm
+
 ## 1.3.0 – 2026-12-14
 
 - XY-Feld: unten/oben steuert jetzt **Radio** stufenlos (statt Echo), mit gemessenem Pegelausgleich
