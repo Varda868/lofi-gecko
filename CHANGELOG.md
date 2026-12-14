@@ -2,6 +2,14 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.1.0 – 2026-12-14
+
+- Synth-Stimme „aaa/ooo“ ersetzt: Die erkannte **Gesangsmelodie spielt ein Instrument** (Khaen, Saw, Wot, Ranat, Vibraphon, Synth, Phin)
+- Melodie wird geglättet und wahlweise auf die Tonleiter eingerastet
+- Einsatz: **mitspielen** oder **antworten** (1 Takt später)
+- Optionale **2. Stimme** (Terz oder Quinte drunter)
+- **↧ als Muster**: Gesangsmelodie als Noten in die Melodie-Spur der aktuellen Szene übernehmen
+
 ## 1.0.2 – 2026-12-14
 
 - Halte-Effekt **Radio** ersetzt Gate 1/16: solange gedrückt, klingt alles wie aus einem alten Radio oder Telefon
