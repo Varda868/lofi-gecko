@@ -2,6 +2,10 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.2.1 – 2026-12-14
+
+- Radio wechselt auf dem nächsten Schlag und gleitet über ca. einen halben Schlag; kurz tippen = bleibt an, nochmal tippen = aus; halten wie bisher
+
 ## 1.2.0 – 2026-12-14
 
 - Sample-Länge frei **1–32 Takte** (− / +), auch ungerade; Hinweis bei ungeraden Längen
