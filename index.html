@@ -677,10 +677,22 @@ function cycleMode(){ const ms=Object.keys(KM); setMode(ms[(ms.indexOf(kmode)+1)
 const SR_S=24000; // Samples werden zu Mono mit 24 kHz umgerechnet: spart Speicher und klingt passend lofi
 const SLOTS=[0,1,2,3].map(k=>({k,buf:null,name:'',dur:0,start:0,len:2,bpm:120,src:null,srcG:null,peaks:null,onset:null,group:null,mode:'orig',contour:null,cKey:'',synth:[]}));
 let keyLock=null;
-const rateOf=sl=>bpm/sl.bpm, loopSec=sl=>sl.len*4*60/sl.bpm;
+// Länge: frei 1–32 Takte oder „durchlaufen“ (vom Start bis zum Ende der Datei)
+const lenOf=sl=>sl.through?Math.max(1,Math.floor((sl.dur-sl.start)/(240/sl.bpm))):sl.len;
+const rateOf=sl=>bpm/sl.bpm, loopSec=sl=>lenOf(sl)*4*60/sl.bpm;
 // Tonhöhe halten: Ausschnitt per WSOLA auf das App-Tempo gedehnt (sonst wie Platte: schneller = höher)
 const keepOn=sl=>sl.keep!==false&&Math.abs(rateOf(sl)-1)>0.005, pitchRate=sl=>keepOn(sl)?1:rateOf(sl);
-function stretchKey(sl){ return [sl.start.toFixed(3),sl.len,sl.bpm,bpm.toFixed(2)].join('|'); }
+function stretchKey(sl){ return [sl.start.toFixed(3),lenOf(sl),sl.bpm,bpm.toFixed(2)].join('|'); }
+// in Häppchen rechnen, damit lange Ausschnitte die App nicht ruckeln lassen
+function wsolaAsync(x,a,n,L,ok,alive){ const N=1024, Hs=512, D=192, Ha=n/L*Hs, out=new Float32Array(L+N), w=new Float32Array(N);
+  for(let i=0;i<N;i++) w[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  const X=i=>{ const j=a+i; return j>=0&&j<x.length?x[j]:0; }; let prev=-1, k=0;
+  const run=()=>{ if(!alive()) return; const end=k+40;
+    for(;k<end&&k*Hs<L;k++){ const nom=Math.round(k*Ha); let best=nom;
+      if(prev>=0){ const tgt=prev+Hs; let bv=-1e9; for(let d=-D;d<=D;d+=2){ const c0=nom+d; let s=0; for(let i=0;i<N;i+=4) s+=X(c0+i)*X(tgt+i); if(s>bv){ bv=s; best=c0; } } }
+      const o=k*Hs; for(let i=0;i<N;i++) out[o+i]+=X(best+i)*w[i]; prev=best; }
+    if(k*Hs<L) setTimeout(run,0); else ok(out.subarray(0,L)); };
+  run(); }
 function wsola(x,a,n,L){ // x: Quelle, a: Startindex, n: Länge Eingang, L: Länge Ausgang
   const N=1024, Hs=512, D=192, Ha=n/L*Hs, out=new Float32Array(L+N), w=new Float32Array(N);
   for(let i=0;i<N;i++) w[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
@@ -700,7 +712,7 @@ function prepStretch(sl){
   if(sl._stT) clearTimeout(sl._stT);
   sl._stT=setTimeout(()=>{ sl._stT=0; if(!sl.buf||!keepOn(sl)||stretchKey(sl)!==key) return;
     const d=sl.buf.getChannelData(0), a=Math.round(sl.start*SR_S), n=Math.round(loopSec(sl)*SR_S), L=Math.round(n/rateOf(sl));
-    const y=wsola(d,a,n,L), b=ctx.createBuffer(1,L,SR_S); b.copyToChannel(y,0); sl.st={key,buf:b}; },30);
+    wsolaAsync(d,a,n,L,y=>{ if(stretchKey(sl)!==key) return; const b=ctx.createBuffer(1,L,SR_S); b.copyToChannel(y,0); sl.st={key,buf:b}; },()=>stretchKey(sl)===key&&!!sl.buf); },30);
 }
 function prepAll(){ SLOTS.forEach(prepStretch); }
 function stopSrc(sl,t){ (sl.synth||[]).forEach(([o,g])=>{ try{ g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0,t,0.02); o.stop(t+0.1); }catch(e){} }); sl.synth=[]; if(!sl.src) return; try{ sl.srcG.gain.cancelScheduledValues(t); sl.srcG.gain.setTargetAtTime(0,t,0.01); sl.src.stop(t+0.06); }catch(e){} sl.src=null; }
@@ -718,9 +730,10 @@ function startSrc(sl,tr,t,frac){
 }
 function loopStep(tr,i,s,t,gi){
   const sl=SLOTS[tr.slot]; if(!sl.buf) return;
-  if(!tr.on||(solo.size&&!solo.has(i))){ stopSrc(sl,t); return; }
+  if(!tr.on||(solo.size&&!solo.has(i))){ stopSrc(sl,t); sl.run=false; return; }
   if(s!==0) return;
-  const L=sl.len*16, pos=gi%L;
+  const L=lenOf(sl)*16, own=sl.through||L>128; if(own&&!sl.run){ const m=SLOTS.find(x=>x!==sl&&x.run&&x.buf&&x.group!==null&&x.group===sl.group); sl.b0=m?m.b0:Math.max(0,bar); } sl.run=true;
+  const pos=own?(((gi-sl.b0*16)%L)+L)%L:gi%L;
   if(sl.mode==='synth'&&sl.synthEnd&&t>=sl.synthEnd-0.01) sl.src=null;
   if(pos===0||!sl.src){ startSrc(sl,tr,t,pos/L); }
   else if(sl.srcG) sl.srcG.gain.setTargetAtTime(tr.vol,t,0.02);
@@ -793,7 +806,9 @@ function drawSlots(){
    <canvas class="wave" id="wave${sl.k}" width="600" height="64" aria-label="Wellenform – antippen setzt den Start"></canvas>
    <div class="kh"><b>Ausschnitt</b><span>${mmss(sl.start)} – ${mmss(sl.start+loopSec(sl))} · Wellenform antippen</span></div>
    <div class="srow2"><button data-k="${sl.k}" data-a="m1">− 1 Schlag</button><button data-k="${sl.k}" data-a="p1">+ 1 Schlag</button>
-     <select data-k="${sl.k}" data-a="len">${[1,2,4,8].map(n=>`<option value="${n}"${n===sl.len?' selected':''}>${n} Takt${n>1?'e':''}</option>`).join('')}</select></div>
+</div>
+   <div class="srow2"><span class="lbl">Länge</span><button data-k="${sl.k}" data-a="lm"${sl.through?' disabled':''}>−</button><b style="min-width:72px;text-align:center">${lenOf(sl)} Takt${lenOf(sl)>1?'e':''}</b><button data-k="${sl.k}" data-a="lp"${sl.through?' disabled':''}>+</button>
+     <label class="lbl" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-k="${sl.k}" data-a="thr"${sl.through?' checked':''}>durchlaufen</label></div>
    <div class="srow2"><span class="lbl">Klang</span><select data-k="${sl.k}" data-a="mode"><option value="orig"${sl.mode==='orig'?' selected':''}>Original</option><option value="both"${sl.mode==='both'?' selected':''}>Original + Instrument</option><option value="synth"${sl.mode==='synth'?' selected':''}>nur Instrument</option></select></div>
    ${sl.mode!=='orig'?`<div class="srow2"><span class="lbl">Instrument</span><select data-k="${sl.k}" data-a="inst">${Object.entries(MNAMES).map(([v,l])=>`<option value="${v}"${(sl.inst||'khaen')===v?' selected':''}>${l}</option>`).join('')}</select>
      <select data-k="${sl.k}" data-a="ans"><option value="0"${!sl.ans?' selected':''}>spielt mit</option><option value="1"${sl.ans?' selected':''}>antwortet (1 Takt später)</option></select></div>
@@ -824,12 +839,15 @@ function drawSlots(){
       el.onchange=ok; el.onkeydown=e=>{ if(e.key==='Enter'){ ok(e); e.target.blur(); } }; }
     else if(a==='mode') el.onchange=e=>{ sl.mode=e.target.value; if(sl.src&&ctx) stopSrc(sl,ctx.currentTime);
       drawSlots(); if(sl.mode!=='orig'){ status.innerHTML='Erkenne die Melodie …'; setTimeout(()=>{ const n=notesOf(sl); status.innerHTML=n.length?`${n.length} Töne aus dem Gesang erkannt – das Instrument spielt sie ${sl.ans?'als Antwort':'mit'}.`:'Keine Melodie gefunden – am besten die Gesangsspur nehmen.'; },20); } };
+    else if(a==='thr') el.onchange=e=>{ const on=e.target.checked; SLOTS.filter(x=>x===sl||(x.buf&&sl.group!==null&&x.group===sl.group)).forEach(x=>{ x.through=on; x.run=false; if(x.src&&ctx) stopSrc(x,ctx.currentTime); x.st=null; x.cKey=''; prepStretch(x); }); drawSlots();
+      status.innerHTML=sl.through?`<b>${sl.name}</b> läuft vom Startpunkt bis zum Ende durch (${lenOf(sl)} Takte), beim Einschalten ab dem nächsten Takt von vorn.`:'Wieder als Loop.'; };
     else if(a==='inst') el.onchange=e=>{ sl.inst=e.target.value; };
     else if(a==='ans') el.onchange=e=>{ sl.ans=e.target.value==='1'; };
     else if(a==='harm') el.onchange=e=>{ sl.harm=+e.target.value; };
     else if(a==='snap') el.onchange=e=>{ sl.snap=e.target.checked; };
     else el.onclick=()=>{
       if(a==='cap'){ capMelody(sl); return; }
+      if(a==='lm'||a==='lp'){ const n=Math.max(1,Math.min(32,sl.len+(a==='lp'?1:-1))); setSlot(sl,{len:n}); if(n%2) status.innerHTML=`${n} Takte – ungerade: der Loop verschiebt sich gegenüber den 2-/4-Takt-Akkordzyklen.`; return; }
       if(a==='m1') setSlot(sl,{start:Math.max(0,sl.start-beat())});
       if(a==='p1') setSlot(sl,{start:Math.min(sl.dur-1,sl.start+beat())});
       if(a==='half') setSlot(sl,{bpm:Math.round(sl.bpm/2*10)/10});
@@ -852,7 +870,7 @@ async function preview(sl){
   prepStretch(sl); const st=keepOn(sl)&&sl.st&&sl.st.key===stretchKey(sl)?sl.st.buf:null; const s=ctx.createBufferSource(); s.buffer=st||sl.buf; s.playbackRate.value=st?1:rateOf(sl); const ls=loopSec(sl);
   if(sl.mode!=='synth') s.connect(filt); if(sl.mode!=='orig') synthVoice(sl,{vol:1},ctx.currentTime+0.02,sl.start,ls);
   if(st) s.start(ctx.currentTime+0.02); else s.start(ctx.currentTime+0.02,sl.start,ls); prevSrc=s; s.onended=()=>{ if(prevSrc===s) prevSrc=null; };
-  status.innerHTML=`Vorhören: <b>${sl.name}</b>, ${sl.len} Takt${sl.len>1?'e':''} im App-Tempo (nochmal tippen = Stopp)`;
+  status.innerHTML=`Vorhören: <b>${sl.name}</b>, ${lenOf(sl)} Takt${lenOf(sl)>1?'e':''} im App-Tempo (nochmal tippen = Stopp)`;
 }
 // Tonart: Spektrum-Spitzen sammeln, Stimmungs-Abweichung und Grundton bestimmen (Krumhansl-Profile)
 function fft(re,im){ const n=re.length; for(let i=1,j=0;i<n;i++){ let b=n>>1; for(;j&b;b>>=1) j^=b; j^=b; if(i<j){ [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; } }
@@ -878,7 +896,7 @@ function keyOf(sl){
 }
 // Gesangsmelodie erkennen (YIN-Tonhöhenschätzung) und als synthetische „aaa/ooo“-Stimme nachsingen
 function contourOf(sl){
-  const key=sl.start+'|'+sl.len+'|'+sl.bpm; if(sl.cKey===key) return sl.contour;
+  const key=sl.start+'|'+lenOf(sl)+'|'+sl.bpm; if(sl.cKey===key) return sl.contour;
   const d=sl.buf.getChannelData(0), W=1024, hop=480, maxT=Math.floor(SR_S/110), minT=Math.floor(SR_S/1000);
   const a0=Math.floor(sl.start*SR_S), a1=Math.min(d.length-W-maxT,a0+Math.floor(loopSec(sl)*SR_S));
   const fr=[]; let mx=0;
@@ -1245,13 +1263,13 @@ async function libInfo(){
 function captureSet(name){
   return {id:'set-'+Date.now(),name,created:Date.now(),bpm,root,tune:P.tune,keyLock,P:{...P},scene,sxfade:$('sxfade').value,
     tracks:tracks.map(t=>({on:t.on,vol:t.vol,knead:t.knead||0,len:t.len||0,pitch:t.pitch||0,vars:GEN[t.type]?t.vars:undefined})), gen:{prog,bsel:BSEL,msel:MSEL,half:HALF},
-    slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,mel:{inst:s.inst,ans:!!s.ans,snap:s.snap!==false,harm:s.harm||0}}:null),
+    slots:SLOTS.map(s=>s.buf?{fileId:s.fileId,start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,through:!!s.through,mel:{inst:s.inst,ans:!!s.ans,snap:s.snap!==false,harm:s.harm||0}}:null),
     chops:{slot:chopSlot,bars:chopBars,pitch:CP.pitch,list:chops,pat:{bars:chopPat.bars,ev:chopPat.ev}},
     kit:{slot:kitSlot,on:kitOn,KIT,sel:{...DSEL},chord:CSEL.chord}, song:{init:SONG.init,ev:SONG.ev,len:SONG.len}};
 }
 async function applySet(st){
   if(playing) stop(); status.innerHTML=`Lade Set <b>${st.name}</b> …`;
-  for(let k=0;k<4;k++){ const s=st.slots[k]; if(s&&s.fileId){ const sl=await libLoadToSlot(s.fileId,k); if(sl) Object.assign(sl,{start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,cKey:''},s.mel||{}); }
+  for(let k=0;k<4;k++){ const s=st.slots[k]; if(s&&s.fileId){ const sl=await libLoadToSlot(s.fileId,k); if(sl) Object.assign(sl,{start:s.start,len:s.len,bpm:s.bpm,mode:s.mode,group:s.group,keep:s.keep!==false,through:!!s.through,cKey:''},s.mel||{}); }
     else if(SLOTS[k].buf){ Object.assign(SLOTS[k],{buf:null,name:'',group:null}); tracks[10+k].name='Sample '+(k+1); } }
   Object.assign(P,st.P||{}); P.speed=P.speed||1; bpm=(P.tempo||st.bpm||78)*P.speed; $('bpm').value=bpm; updateDelayTime&&ctx&&updateDelayTime();
   root=st.root||0; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=st.keyLock||null; setKeyTarget();
@@ -1449,7 +1467,7 @@ function render(){
       d.classList.toggle('on',tr.on); d.classList.toggle('hold',!!(holdState[i]&&holdState[i].active)||releaseAtBar.has(i)); d.classList.toggle('pend',pending.has(i));
       d.classList.toggle('learn',learnIdx>=0&&TARGETS[learnIdx]==='t'+i);
       $('key'+i).textContent='Taste '+keyFor('t'+i)+(tr.vol!==1?' · '+Math.round(tr.vol*100)+' %':'')+(solo.has(i)?' · Solo':'');
-      if(tr.type==='loop'){ const sl=SLOTS[tr.slot], L=sl.len*16, pos=uiStep<0?-1:((uiBar*16+uiStep)%L)/L*16;
+      if(tr.type==='loop'){ const sl=SLOTS[tr.slot], L=lenOf(sl)*16, own=sl.through||L>128, gq=uiBar*16+uiStep-(own?(sl.b0||0)*16:0), pos=uiStep<0?-1:(((gq%L)+L)%L)/L*16;
         d.querySelectorAll('.st').forEach((el,j)=>{ el.className='st'+(pos>=0&&j<=pos?' hit':'')+(pos>=0&&j===Math.floor(pos)?' now':''); }); return; }
       const full=active[i].pat, w=full.length>16?(uiBar%(full.length/16))*16:0, pat=full.slice(w,w+16);
       d.querySelectorAll('.st').forEach((el,j)=>{ el.className='st'+(pat[j]==='x'?' hit':pat[j]==='o'?' soft':'')+(j===uiStep?' now':''); });
@@ -1577,7 +1595,7 @@ $('rsBtn').onclick=rsArm; $('rsBtn2').onclick=rsArm;
 // ---------- Mini-Editor: Ausschnitt eines Samples genau zurechtschneiden ----------
 const ED={sl:null,A:0,B:1,v0:0,v1:1,bars:2,src:null,raf:0,t0:0,drag:null};
 function edOpen(sl){ ED.sl=sl; ED.focus=null; ED.A=sl.start; ED.B=Math.min(sl.dur,sl.start+loopSec(sl)); ED.bars=sl.len; edFit(); $('edTitle').textContent='Schneiden · '+sl.name;
-  $('edBars').innerHTML=[1,2,4,8].map(n=>`<option value="${n}"${n===ED.bars?' selected':''}>${n} Takt${n>1?'e':''}</option>`).join(''); $('ed').hidden=false; edDraw(); }
+  $('edBars').innerHTML=[1,2,3,4,5,6,8,10,12,16,24,32].map(n=>`<option value="${n}"${n===ED.bars?' selected':''}>${n} Takt${n>1?'e':''}</option>`).join(''); $('ed').hidden=false; edDraw(); }
 function edClose(){ edStop(); $('ed').hidden=true; ED.sl=null; }
 function edFit(){ const d=ED.B-ED.A, m=Math.max(0.3,d*0.15); ED.v0=Math.max(0,ED.A-m); ED.v1=Math.min(ED.sl.dur,ED.B+m); }
 function edZoom(f){ const c=ED.focus==='A'?ED.A:ED.focus==='B'?ED.B:(ED.A+ED.B)/2, half=Math.max(0.05,(ED.v1-ED.v0)*f/2), D=ED.sl.dur; ED.v0=Math.max(0,c-half); ED.v1=Math.min(D,c+half); if(ED.v1-ED.v0<2*half){ if(ED.v0===0) ED.v1=Math.min(D,2*half); else ED.v0=Math.max(0,D-2*half); } edDraw(); }
@@ -1634,7 +1652,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.1.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.2.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},

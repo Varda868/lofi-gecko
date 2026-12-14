@@ -2,6 +2,13 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.2.0 – 2026-12-14
+
+- Sample-Länge frei **1–32 Takte** (− / +), auch ungerade; Hinweis bei ungeraden Längen
+- **Durchlaufen**: Sample spielt vom Startpunkt bis zum Dateiende, beim Einschalten ab dem nächsten Takt von vorn; gekoppelte Spuren bleiben synchron
+- Schneide-Editor: Längen bis 32 Takte
+- Dehnen („Tonhöhe halten“) in Häppchen, damit lange Ausschnitte nicht ruckeln
+
 ## 1.1.0 – 2026-12-14
 
 - Synth-Stimme „aaa/ooo“ ersetzt: Die erkannte **Gesangsmelodie spielt ein Instrument** (Khaen, Saw, Wot, Ranat, Vibraphon, Synth, Phin)
