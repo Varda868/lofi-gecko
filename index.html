@@ -178,6 +178,7 @@
     <div id="knobs"></div>
   </section>
   <section class="tab" id="tab-smp">
+    <div class="bar" id="sepBar" hidden><label class="filebtn" title="Trennt einen Song am PC in 6 Spuren: Gesang, Drums, Bass, Gitarre, Klavier, Rest. Beim ersten Mal wird das Modell (ca. 130 MB) geladen und im Browser gespeichert.">🧩 Song in 6 Spuren trennen<input type="file" id="sepFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden></label><button id="sepStop" hidden>Abbrechen</button><span class="lbl" id="sepInfo">nur am PC (WebGPU)</span></div>
     <div class="bar"><label class="filebtn">Spuren laden<input type="file" id="smpFiles" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple hidden></label>
       <span class="lbl">Bis zu 4 Dateien, z. B. Gesang, Drums, Bass, Rest aus einem Spuren-Trenner.</span></div>
     <div class="bar" style="padding-top:0"><button id="rsBtn2">⤓ Resample</button><select id="rsBars" aria-label="Resample-Länge"><option value="1">1 Takt</option><option value="2" selected>2 Takte</option><option value="4">4 Takte</option></select><span class="lbl">Nimmt ab dem nächsten Takt alles auf, was gerade läuft (mit Effekten), und legt es als Loop auf einen freien Slot.</span></div>
@@ -207,7 +208,7 @@
     <div class="srow"><span class="lbl">Tonart</span><select id="root"><option value="-5">E</option><option value="-4">F</option><option value="-3">F#</option><option value="-2">G</option><option value="-1">G#</option><option value="0" selected>A</option><option value="1">A#</option><option value="2">H</option><option value="3">C</option><option value="4">C#</option><option value="5">D</option><option value="6">D#</option></select></div>
     <div class="srow"><span class="lbl">Feinstimmung</span><div><input type="range" id="tune" min="-50" max="50" value="0" style="width:100%;accent-color:var(--acc);border:0;background:none;padding:0"><span class="lbl" id="tuneV">0 Cent</span></div></div>
     </details>
-    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
+    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (PC):</b> Im Samples-Tab „🧩 Song in 6 Spuren trennen“ – nur in Browsern mit WebGPU (Chrome/Edge am PC). Modell: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit; beim ersten Mal ca. 130 MB Download, danach im Browser gespeichert. Ein 4-Minuten-Song dauert je nach Grafikkarte etwa 1–5 Minuten.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
       <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an; kurz tippen = Platte steht, nochmal tippen = Einsatz auf der nächsten Eins. Shot spielt den Ausschnitt eines Samples einmal ab, auch wenn die Platte steht.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
@@ -775,8 +776,8 @@ async function loadFile(file,k){
   }catch(e){ status.innerHTML='Datei konnte nicht gelesen werden ('+file.name+').'; }
 }
 // kurze Namen: Songtitel gekürzt + Spur als Kürzel (Unicode-sicher, Thai bleibt erhalten)
-const ROLE_AB={Gesang:'Ges',Drums:'Drm',Bass:'Bass',Rest:'Rest'};
-function roleOf(nm){ const l=nm.toLowerCase(); return /vocal|stimme|gesang|vox/.test(l)?'Gesang':/drum/.test(l)?'Drums':/bass/.test(l)?'Bass':/other|rest|inst/.test(l)?'Rest':''; }
+const ROLE_AB={Gesang:'Ges',Drums:'Drm',Bass:'Bass',Rest:'Rest',Gitarre:'Git',Klavier:'Kla'};
+function roleOf(nm){ const l=nm.toLowerCase(); return /vocal|stimme|gesang|vox/.test(l)?'Gesang':/drum/.test(l)?'Drums':/bass/.test(l)?'Bass':/guitar|gitarre/.test(l)?'Gitarre':/piano|klavier/.test(l)?'Klavier':/other|rest|inst/.test(l)?'Rest':''; }
 function shortTitle(nm){
   const drop=/^(vocals?|drums?|bass|other|instrumental|inst|stems?|wav|mp3|m4a|official|video|audio|lyrics?|mv|hd|hq|full|thai|issan|isan|isaan|morlum|morlam|molam|mor|lam|luk|thung|very|good|old|song|songs|best|hits?|music|remix|the|and|of|feat|ft|\d+k(bps)?)$/i;
   let s=nm.replace(/\.[^.]+$/,''), parts=s.split(/\s*(?:_-_| - |–|—)\s*/); if(parts.length>1) s=parts.slice(1).join(' ');
@@ -1691,7 +1692,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.4.1'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.5.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
@@ -1842,6 +1843,41 @@ function rampStep(s){ if(!RAMP) return; if(RAMP.b0===null){ if(s!==0) return; RA
   if(s===0){ updateDelayTime(); $('bpm').value=Math.round(bpm); dirty=true; } if(k>=1){ P.tempo=Math.round(RAMP.to*10)/10; RAMP=null; applySpeed(); showKnob(); status.innerHTML=`Tempo-Fahrt fertig: ${Math.round(bpm)} BPM.`; } }
 
 $('shotSel').onchange=e=>{ shotSlot=+e.target.value; }; $('shotBtn').onclick=()=>{ if(!ctx) initAudio(); playShot(); };
+// ---------- Spurtrennung am PC: 6 Spuren (stems.js, wird erst bei Bedarf geladen) ----------
+let STEMS=null, sepBusy=false, sepCancel=false; const mmssS=s=>{ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const STEM_DE={vocals:'Gesang',drums:'Drums',bass:'Bass',other:'Rest',guitar:'Gitarre',piano:'Klavier'};
+async function separateFile(file){
+  if(sepBusy) return; sepBusy=true; sepCancel=false; const info=$('sepInfo'), stopB=$('sepStop'); stopB.hidden=false;
+  const say=t=>{ info.innerHTML=t; status.innerHTML=t; };
+  try{
+    if(!ctx) initAudio();
+    say('Lade Spurtrenner …'); STEMS=STEMS||await import('./stems.js');
+    const cached=await STEMS.modelCached();
+    const be=await STEMS.load((f,got,tot,hit)=>{ if(!hit) say(`Modell wird einmalig geladen: ${Math.round(f*100)} % (${(got/1e6).toFixed(0)}${tot?' / '+(tot/1e6).toFixed(0):''} MB)`); }, t=>say(t));
+    say(`Lese <b>${file.name}</b> …`);
+    const dec=await ctx.decodeAudioData(await file.arrayBuffer());
+    if(dec.duration>12*60) throw new Error('Datei länger als 12 Minuten – bitte vorher kürzen');
+    const oc=new OfflineAudioContext(2,Math.ceil(dec.duration*44100),44100), s=oc.createBufferSource(); s.buffer=dec; s.connect(oc.destination); s.start();
+    const st=await oc.startRendering(), L=st.getChannelData(0), Rr=st.getChannelData(1);
+    say(`Trenne ${mmssS(dec.duration)} min mit ${be==='webgpu'?'WebGPU':'WebAssembly (langsam)'} …`);
+    const outs=await STEMS.separate(L,Rr,(f,rest,i,n)=>say(`Trenne … Teil ${i}/${n} · ${Math.round(f*100)} % · noch ca. ${mmssS(rest)} (${be==='webgpu'?'WebGPU':'WASM'})`),()=>sepCancel);
+    const base=file.name.replace(/\.[^.]+$/,''), done=[], empty=[], order=['vocals','drums','bass','other','guitar','piano'];
+    for(const name of order){ const x=outs[STEMS.SOURCES.indexOf(name)]; let e=0; for(let k=0;k<x.length;k+=64) e+=x[k]*x[k]; if(Math.sqrt(e/(x.length/64))<0.003){ empty.push(STEM_DE[name]); continue; }
+      const sb=ctx.createBuffer(1,x.length,44100); sb.copyToChannel(x,0);
+      const o2=new OfflineAudioContext(1,Math.ceil(x.length/44100*SR_S),SR_S), s2=o2.createBufferSource(); s2.buffer=sb; s2.connect(o2.destination); s2.start();
+      const buf=await o2.startRendering(), nm=base+'_'+name, id=await libSaveBuffer(nm,buf,{name:shortName(nm),bpm:0});
+      done.push({name,buf,nm,id}); }
+    // freie Slots füllen: Gesang, Drums, Bass, Rest zuerst (gekoppelt, weil gleich lang)
+    let used=0; for(const d of done){ const k=SLOTS.findIndex(s=>!s.buf); if(k<0) break; const sl=installBuffer(k,d.buf,d.nm); sl.fileId=d.id; used++; }
+    drawSlots(); prepAll(); if(curTab==='lib') drawLib(); libInfo();
+    say(`Fertig: ${done.length} Spuren getrennt und im Archiv gespeichert${used?`, ${used} davon in den Slots`:''}${empty.length?` – fast leer und weggelassen: ${empty.join(', ')}`:''}.`);
+  }catch(e){ say('Spurtrennung ging nicht: '+(e&&e.message||e)+(String(e&&e.message).includes('abgebrochen')?'':' – siehe Hinweis in der Hilfe.')); }
+  finally{ sepBusy=false; stopB.hidden=true; $('sepFile').value=''; }
+}
+if(navigator.gpu){ $('sepBar').hidden=false; }
+$('sepFile').onchange=e=>{ if(e.target.files[0]) separateFile(e.target.files[0]); };
+$('sepStop').onclick=()=>{ sepCancel=true; };
+
 drawLocks(); drawProg(); setTimeout(()=>atmoList().then(()=>{ if(curTab==='mix') drawDrums(); }),500);
 $('mmVol').onclick=()=>setMixMode('vol'); $('mmKn').onclick=()=>setMixMode('kn'); $('mmLen').onclick=()=>setMixMode('len'); $('mmPit').onclick=()=>setMixMode('pit');
 drawSlots(); buildGrid(); buildMixer(); showTab('play'); songUI(); refreshActive(); showKnob(); requestAnimationFrame(render);

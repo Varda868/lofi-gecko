@@ -2,6 +2,12 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.5.0 – 2026-12-14
+
+- **Spurtrennung am PC in 6 Spuren** (Gesang, Drums, Bass, Gitarre, Klavier, Rest): Samples-Tab „🧩 Song in 6 Spuren trennen“, nur in Browsern mit WebGPU. Modell HTDemucs 6s (Meta, MIT) als ONNX von StemSplit (`StemSplitio/htdemucs-6s-onnx`, fp16-Gewichte, ca. 136 MB), einmalig geladen und im Browser gespeichert; läuft mit onnxruntime-web
+- Ergebnisse landen im Archiv, freie Slots werden gekoppelt befüllt; fast leere Spuren werden weggelassen
+- Service Worker cacht nur noch eigene Dateien und die ONNX-Laufzeit
+
 ## 1.4.1 – 2026-12-14
 
 - Plattenstopp: kurz tippen = Platte bleibt stehen, nochmal tippen = Einsatz auf der nächsten Eins (halten wie bisher)

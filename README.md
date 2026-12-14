@@ -22,3 +22,5 @@ Teil eines größeren Plans: dieselbe Groovebox später auf einem ESP32 (CYD 5" 
 ## Fremdcode
 
 `lame.min.js` ist [lamejs](https://github.com/zhuker/lamejs) (Commit 582bbba), eine JavaScript-Portierung von LAME (lame.sourceforge.net), unverändert eingebunden unter der LGPL – siehe `LICENSE-lamejs`. Wird nur für den MP3-Export geladen.
+
+- Spurtrennung: HTDemucs 6s von Meta (MIT), ONNX-Export von StemSplit (`StemSplitio/htdemucs-6s-onnx`, MIT), ausgeführt mit onnxruntime-web (MIT). Das Modell wird zur Laufzeit von Hugging Face geladen und ist nicht Teil dieses Repos.
