@@ -1,0 +1,16 @@
+# Changelog
+
+Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
+
+## 1.0.0 – 2026-12-14
+
+Erste versionierte Fassung. Enthält alles bis hierher, unter anderem:
+
+- **Gerüst:** 16 Akkordfolgen (u. a. Bordun, Lam/Luk Thung, ii–V–I), wählbar oder gewürfelt; Szene würfeln nach Lofi-Regeln mit 🔒 pro Spur und „Original“
+- **Klänge:** Bass (Rund, Sub, Kontrabass, 808, Moog), Melodie (Phin, Wot, Saw, Ranat, Khaen, Vibraphon, Synth), Akkord (Khaen, Rhodes, Wurli, Filz-Piano, Pad, Jazz-Gitarre, Orgel), Drum-Varianten im Lofi-Stil, Ein-Tipp-Stil Lofi-Hip-Hop
+- **Mixer:** Lautstärke, Kneten (weich ↔ rau), Länge (kurz ↔ lang mit Raum), Tonlage (±1 Oktave)
+- **Tempo:** Halftime, Tempo-Fahrt über 2/4/8 Takte, Plattenspeed, Tonhöhe halten beim Anpassen von Samples (WSOLA)
+- **Samples:** Laden von Spuren, Schneide-Editor, Chops, Resample auf Slot, Drum-Kit aus Song
+- **FX:** XY-Feld mit Zurückgleiten, Gate, Echo-Wurf, Bandstopp mit Anlauf, Crunch, Pumpen, Wärme
+- **Archiv:** Sets, Spuren und Samples (Probehören, Umbenennen, WAV-Export), Aufnahmen (MP3 oder Original)
+- Rückgängig (50 Schritte), Regen mit weichem Ein-/Ausblenden
