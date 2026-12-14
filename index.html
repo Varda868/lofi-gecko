@@ -171,7 +171,7 @@
   <section class="tab" id="tab-fx">
     <div id="xyWrap"><div id="xy" aria-label="XY-Feld: links/rechts Filter, unten/oben Echo"><div id="xyDot"></div>
       <span class="xyl" style="left:8px;bottom:6px">Filter zu</span><span class="xyl" style="right:8px;bottom:6px">Filter auf</span><span class="xyl" style="left:8px;top:6px">viel Echo</span><label id="xyBackL" title="Nach dem Loslassen zurückgleiten"><input type="checkbox" id="xyBack" hidden>↺</label></div></div>
-    <div id="fxBtns"><button data-fx="gate">Gate 1/16</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop" title="Halten = Platte bremst, loslassen = läuft an; kurz tippen = Stopp und Einsatz auf der Eins">Plattenstopp</button></div>
+    <div id="fxBtns"><button data-fx="radio" title="Solange gedrückt: klingt wie aus einem alten Radio oder Telefon">Radio</button><button data-fx="throw">Echo-Wurf</button><button data-fx="stop" title="Halten = Platte bremst, loslassen = läuft an; kurz tippen = Stopp und Einsatz auf der Eins">Plattenstopp</button></div>
     <div class="drow" style="padding:4px 12px"><button id="halfBtn" title="Kick und Snare in halber Zeit, ab dem nächsten Takt">½ Halftime</button></div>
     <div class="drow" style="padding:4px 12px"><b>Tempo-Fahrt</b><input type="number" inputmode="decimal" id="rampTo" min="40" max="240" value="70" style="width:70px" aria-label="Ziel-Tempo"><span class="lbl">BPM über</span><select id="rampBars"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select><span class="lbl">Takte</span><button id="rampGo">▶ Los</button></div>
     <div id="knobs"></div>
@@ -208,7 +208,7 @@
     </details>
     <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
-      <b>FX:</b> XY-Feld = Filter und Echo. Gate und Echo-Wurf wirken, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an, kurz tippen = Stopp und Einsatz auf der nächsten Eins.<br>
+      <b>FX:</b> XY-Feld = Filter und Echo. Radio (klingt wie aus einem alten Radio/Telefon) und Echo-Wurf wirken, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an, kurz tippen = Stopp und Einsatz auf der nächsten Eins.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
       <b>Tasten:</b> 1–8 Spuren, 9 Vinyl, 0 Regen, Q W E R Samples, Pfeile Drehregler, M nächster Regler.</div>
   </section>
@@ -287,7 +287,7 @@ function degToSemi(d){ if(tuning7) return d*12/7; const o=Math.floor(d/7), r=((d
 let kit='lofi', tracks=LOFI.map(t=>({...t,on:!!t.on,vol:1,vars:JSON.parse(JSON.stringify(t.vars))})), SCENES=KITS.lofi.scenes, MUTABLE=KITS.lofi.mut, tuning7=false;
 let bpm=78, root=0, keyCents=0, keyTarget=0, keyRate=0, transOn=false, scene=0, pendScene=null, mutate=false;
 let active=tracks.map(t=>t.vars[0]);
-let recDest=null, warmLo=null, warmHi=null, pumpG=null, crIn=null, crDry=null, crWet=null, crSh=null, gateG=null, gateL=null, gateLG=null, tsD=null, tsG=null, tsLP=null, reedWave=null, hissG=null, wob=null, wobG=null, revSend=null, ctx=null, filt, comp, master, dly, dlyFb, echoSend, noiseBuf;
+let recDest=null, warmLo=null, warmHi=null, pumpG=null, crIn=null, crDry=null, crWet=null, crSh=null, gateG=null, gateL=null, gateLG=null, tsD=null, tsG=null, tsLP=null, rdHP=null, rdLP=null, rdPK=null, rdG=null, reedWave=null, hissG=null, wob=null, wobG=null, revSend=null, ctx=null, filt, comp, master, dly, dlyFb, echoSend, noiseBuf;
 let playing=false, nextTime=0, step=0, bar=0, timer=null;
 const solo=new Set(), pending=new Set(), uiQueue=[]; let uiStep=-1, uiBar=0, dirty=true, gridDirty=true;
 const P={tune:0, cutoff:4500, echo:0.3, hall:0.5, swing:0.22, etime:3, master:0.85, tempo:78, crunch:0, speed:1, pump:0, warm:0};
@@ -323,7 +323,11 @@ function initAudio(){
   gateG=ctx.createGain(); gateG.gain.value=1; gateL=ctx.createOscillator(); gateL.type='square'; gateL.frequency.value=bpm/60*4; gateLG=ctx.createGain(); gateLG.gain.value=0; gateL.connect(gateLG); gateLG.connect(gateG.gain); gateL.start();
   tsD=ctx.createDelay(4); tsD.delayTime.value=0; tsG=ctx.createGain(); tsG.gain.value=1;
   tsLP=ctx.createBiquadFilter(); tsLP.type='lowpass'; tsLP.frequency.value=20000; tsLP.Q.value=0.5;
-  comp.connect(gateG); gateG.connect(tsD); tsD.connect(tsLP); tsLP.connect(tsG); tsG.connect(master);
+  // Radio/Telefon: im Ruhezustand neutral, beim Halten schmalbandig wie ein altes Radio
+  rdHP=ctx.createBiquadFilter(); rdHP.type='highpass'; rdHP.frequency.value=10; rdHP.Q.value=0.7;
+  rdLP=ctx.createBiquadFilter(); rdLP.type='lowpass'; rdLP.frequency.value=20000; rdLP.Q.value=0.7;
+  rdPK=ctx.createBiquadFilter(); rdPK.type='peaking'; rdPK.frequency.value=1500; rdPK.Q.value=1.2; rdPK.gain.value=0;
+  comp.connect(gateG); gateG.connect(rdHP); rdHP.connect(rdLP); rdLP.connect(rdPK); rdG=ctx.createGain(); rdG.gain.value=1; rdPK.connect(rdG); rdG.connect(tsD); tsD.connect(tsLP); tsLP.connect(tsG); tsG.connect(master);
   { const l=ctx.createOscillator(); l.frequency.value=0.55; wobG=ctx.createGain(); wobG.gain.value=0; l.connect(wobG); wobG.connect(wob.delayTime); l.start(); } master.connect(ctx.destination);
   dly=ctx.createDelay(2); dlyFb=ctx.createGain();
   const dlyF=ctx.createBiquadFilter(); dlyF.type='bandpass'; dlyF.frequency.value=1100; dlyF.Q.value=0.7;
@@ -1385,6 +1389,8 @@ function renderMixer(){
 })();
 function updXY(){ const d=$('xyDot'); if(!d) return; $('xy').style.outline=(kmode==='filter'||kmode==='echo')?'2px solid var(--acc)':''; d.style.left=(toNorm(KM.filter,P.cutoff)*100)+'%'; d.style.top=((1-toNorm(KM.echo,P.echo))*100)+'%'; }
 const FX={
+  radio:{ set(hp,lp,pk,tc){ const t=ctx.currentTime; rdHP.frequency.setTargetAtTime(hp,t,tc); rdLP.frequency.setTargetAtTime(lp,t,tc); rdPK.gain.setTargetAtTime(pk,t,tc); rdG.gain.setTargetAtTime(pk?3.2:1,t,tc); },
+    on(){ this.set(550,2800,7,0.02); }, off(){ this.set(10,20000,0,0.06); } },
   gate:{on(){ gateL.frequency.setValueAtTime(bpm/60*4,ctx.currentTime); gateG.gain.setValueAtTime(0.5,ctx.currentTime); gateLG.gain.setValueAtTime(0.5,ctx.currentTime); },
         off(){ gateLG.gain.setValueAtTime(0,ctx.currentTime); gateG.gain.setValueAtTime(1,ctx.currentTime); }},
   throw:{on(){ echoSend.gain.setTargetAtTime(1,ctx.currentTime,0.01); dlyFb.gain.setTargetAtTime(0.86,ctx.currentTime,0.01); }, off(){ applyEcho(); }},
@@ -1607,7 +1613,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.0.1'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.0.2'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
