@@ -175,3 +175,26 @@ test('nachsehen fragt nur, schickt nichts und merkt, dass der Pi die Kopie nicht
   await a.bib.nachsehen(); assert.equal(a.bib.ort('files', 'f-1', true), 'geloescht'); assert.deepEqual(pi.rufe, []);
   await a.bib.abgleich(); assert.equal(a.bib.ort('files', 'f-2', true), 'beide');
 });
+
+test('Sterne wandern über den Pi zum zweiten Gerät, der Name bleibt', async () => {
+  const pi = falscherPi(), a = geraet(pi), b = geraet(pi); a.spur('f-1'); await a.bib.abgleich(); await b.bib.abgleich();
+  a.uhr.t = 2000; await a.bib.aendern('files', 'f-1', { sterne: 4 }); await a.bib.abgleich(); await b.bib.abgleich();
+  assert.equal(pi.alle.get('files/f-1').meta.sterne, 4); assert.equal(pi.alle.get('files/f-1').meta.name, 'f-1');
+  assert.equal(b.bib.eintrag('files', 'f-1').meta.sterne, 4);
+  assert.deepEqual(b.bib.nurPi('files', new Set()).map(o => [o.id, o.sterne]), [['f-1', 4]]);
+});
+
+test('Sterne an einer Spur, die nur auf dem Pi liegt, kommen beim anderen Gerät an', async () => {
+  const pi = falscherPi(), a = geraet(pi), b = geraet(pi); a.spur('f-1'); await a.bib.abgleich(); await b.bib.abgleich();
+  b.uhr.t = 2000; await b.bib.aendern('files', 'f-1', { sterne: 2 });
+  await a.bib.abgleich(); assert.equal(a.daten.files.get('f-1').sterne, 2); assert.equal(b.daten.files.size, 0);
+});
+
+test('Umbenennen auf einem Gerät ohne Sterne-Anzeige lässt die Sterne stehen', async () => {
+  const pi = falscherPi(), a = geraet(pi), alt = geraet(pi); a.spur('f-1'); alt.spur('f-1');
+  await a.bib.abgleich(); await alt.bib.abgleich();
+  a.uhr.t = 2000; await a.bib.aendern('files', 'f-1', { sterne: 5 }); await a.bib.abgleich(); await alt.bib.abgleich();
+  alt.uhr.t = 3000; await alt.bib.aendern('files', 'f-1', { label: 'Neu' }); await alt.bib.abgleich(); await a.bib.abgleich();
+  assert.equal(a.daten.files.get('f-1').label, 'Neu'); assert.equal(a.daten.files.get('f-1').sterne, 5);
+  assert.equal(pi.alle.get('files/f-1').meta.sterne, 5);
+});
