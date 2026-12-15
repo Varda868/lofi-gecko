@@ -30,9 +30,9 @@
   #genBox{padding:0 12px 6px} #genBox summary{color:var(--dim);font-size:13px;padding:6px 0;cursor:pointer} #genBox select{min-height:36px}
   #lockRow button.lk{opacity:.55} #lockRow button.lk.on{opacity:1;background:var(--acc);color:#0b1520;border-color:var(--acc)}
   .mv{min-width:74px;white-space:nowrap;text-align:right}
-  #ed{position:fixed;inset:0;z-index:50;background:var(--bg,#0e1114);overflow-y:auto;padding-bottom:20px}
-  #ed .edtop{display:flex;align-items:center;justify-content:space-between;padding:12px} #ed canvas{display:block;width:calc(100% - 24px);margin:6px 12px;border-radius:8px;touch-action:none}
-  #edOv{height:34px} #edWave{height:200px} #ed .edrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px} #ed .pri{background:var(--acc);color:#0b1520;border-color:var(--acc)}
+  #ed,#cut{position:fixed;inset:0;z-index:50;background:var(--bg,#0e1114);overflow-y:auto;padding-bottom:20px}
+  #ed .edtop,#cut .edtop{display:flex;align-items:center;justify-content:space-between;padding:12px} #ed canvas,#cut canvas{display:block;width:calc(100% - 24px);margin:6px 12px;border-radius:8px;touch-action:none}
+  #edOv,#cutOv{height:34px} #edWave{height:200px} #cutWave{height:160px} #ed .edrow,#cut .edrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px} #ed .pri,#cut .pri{background:var(--acc);color:#0b1520;border-color:var(--acc)} #cut button:disabled{opacity:.45}
   #drumSel{padding:4px 12px 6px} .drow{display:flex;align-items:center;gap:6px;margin-top:6px;overflow-x:auto;scrollbar-width:none} .drow::-webkit-scrollbar{display:none}
   .drow b{min-width:52px;font-size:13px} .drow button{padding:6px 11px;min-height:36px;font-size:13px;white-space:nowrap} .drow button.sel{background:var(--acc);color:#0b1520;border-color:var(--acc)}
   #top{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
@@ -226,7 +226,7 @@
     <div class="srow"><span class="lbl">Tonart</span><select id="root"><option value="-5">E</option><option value="-4">F</option><option value="-3">F#</option><option value="-2">G</option><option value="-1">G#</option><option value="0" selected>A</option><option value="1">A#</option><option value="2">H</option><option value="3">C</option><option value="4">C#</option><option value="5">D</option><option value="6">D#</option></select></div>
     <div class="srow"><span class="lbl">Feinstimmung</span><div><input type="range" id="tune" min="-50" max="50" value="0" style="width:100%;accent-color:var(--acc);border:0;background:none;padding:0"><span class="lbl" id="tuneV">0 Cent</span></div></div>
     </details>
-    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (Pi):</b> Unter Setup → „Spurtrenner und Bibliothek (Pi)“ Adresse und Schlüssel des Raspberry Pi eintragen und „Verbindung testen“. Chrome fragt einmal, ob die Seite auf das lokale Netzwerk zugreifen darf: zulassen. Danach schickt „🧩 An den Pi schicken“ im Samples-Tab einen Song zum Trennen, auch vom Handy aus. Der Pi braucht rund 5–6 Minuten je Minute Musik und rechnet weiter, wenn die App zu ist. Die fertigen Spuren stehen danach im Archiv, „In die Slots laden“ holt sie sofort. Geht nur im Heimnetz und mit Chrome oder Edge. Der Pi-Dienst liegt im Repo unter pi-stems.<br>
+    <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (Pi):</b> Unter Setup → „Spurtrenner und Bibliothek (Pi)“ Adresse und Schlüssel des Raspberry Pi eintragen und „Verbindung testen“. Chrome fragt einmal, ob die Seite auf das lokale Netzwerk zugreifen darf: zulassen. Danach schickt „🧩 An den Pi schicken“ im Samples-Tab einen Song zum Trennen, auch vom Handy aus. Der Pi braucht rund 5–6 Minuten je Minute Musik und rechnet weiter, wenn die App zu ist. Die fertigen Spuren stehen danach im Archiv, „In die Slots laden“ holt sie sofort.<br><b>Schneiden:</b> Ab Pi-Dienst 1.2.0 bleibt der geschickte Song auf dem Pi, und es öffnet sich ein Schnittfenster: Griffe A und B ziehen, mit „▶ ab A“ und „▶ bis B“ anhören, dann „Diesen Teil trennen“. So lassen sich beliebig viele Stücke aus einem langen Song trennen, ohne ihn neu zu schicken; unter „Songs auf dem Pi“ geht das Fenster wieder auf (✂) oder der Song wird gelöscht (🗑). Ein Stück darf höchstens 15 Minuten lang sein. Geht nur im Heimnetz und mit Chrome oder Edge. Der Pi-Dienst liegt im Repo unter pi-stems.<br>
       <b>Bibliothek (Pi):</b> Ist ein Pi eingetragen, landen Spuren, Sets, Aufnahmen und deine Namen auch dort, und alle deine Geräte zeigen dieselbe Liste. Abgeglichen wird im Heimnetz von allein, Ton wird nur hochgeladen, wenn keine Musik läuft. Im Archiv steht bei jedem Eintrag, wo er liegt. „Nur auf dem Pi“ heißt: Der Ton wird beim Laden geholt, unterwegs fehlt er. Über „⋯“ kannst du ihn auf diesem Gerät behalten, von diesem Gerät entfernen oder auf dem Pi löschen; Kopien auf anderen Geräten bleiben dabei immer erhalten. „Auf diesem Gerät behalten“ bei einem Set holt alle seine Spuren mit. Die Bibliothek liegt auf der Speicherkarte des Pi und ersetzt keine Datensicherung.<br>
       <b>Spurtrennung im Browser:</b> Notlösung am PC ohne Pi. Braucht rund 5 Minuten je Minute Musik (gemessen auf einem Laptop) und gut 1 GB Arbeitsspeicher, die Seite muss dabei offen bleiben. Beim ersten Mal ca. 136 MB Download. Modell in beiden Fällen: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Archiv:</b> „Ordnen“ sortiert nach Neueste, Song, Art oder Sternen, die Knöpfe über den Spuren filtern nach Art. Sterne antippen bewertet, den höchsten nochmal antippen nimmt sie weg; mit dem Pi sehen alle Geräte dieselben Sterne.<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
@@ -250,6 +250,18 @@
   <div class="edrow"><button data-e="play" id="edPlay">▶ Auswahl als Loop</button><button data-e="keep">B = Tempo halten</button></div>
   <div class="edrow"><button data-e="apply" class="pri">Übernehmen</button><button data-e="new">Als neues Sample</button></div>
   <p class="lbl" style="padding:0 12px">Griffe <b>A</b> (Start) und <b>B</b> (Ende) ziehen – der nähere Griff folgt dem Finger, Zoom geht zum zuletzt bewegten Griff. Oben die Übersicht antippen oder ziehen, um zu blättern. „Einrasten“ zieht zum nächsten Schlag-Einsatz. Die Länge in Takten bestimmt das Tempo: Auswahl ÷ Takte.</p>
+</div>
+<div id="cut" hidden>
+  <div class="edtop"><b id="cutTitle">Stück wählen</b><button id="cutClose" aria-label="Schließen">✕</button></div>
+  <canvas id="cutOv" width="800" height="34" aria-label="Übersicht des ganzen Songs – antippen oder ziehen blättert"></canvas>
+  <canvas id="cutWave" width="800" height="160" aria-label="Ausschnitt – Griffe A und B ziehen"></canvas>
+  <div class="edrow"><span id="cutTimes" class="lbl"></span></div>
+  <div class="edrow"><button data-c="zo">− Zoom</button><button data-c="fit">Auswahl</button><button data-c="zi">+ Zoom</button><button data-c="all">Ganzer Song</button></div>
+  <div class="edrow"><b>A</b><button data-c="a-" aria-label="A 0,1 s früher">◀</button><button data-c="a+" aria-label="A 0,1 s später">▶</button><b style="margin-left:10px">B</b><button data-c="b-" aria-label="B 0,1 s früher">◀</button><button data-c="b+" aria-label="B 0,1 s später">▶</button><span class="lbl">je 0,1 s</span></div>
+  <div class="edrow"><button data-c="hA" id="cutHA">▶ ab A</button><button data-c="hB" id="cutHB">▶ bis B</button><span class="lbl">Hörprobe vom Pi, höchstens 30 s</span></div>
+  <div class="edrow"><button data-c="teil" class="pri" id="cutGo">Diesen Teil trennen</button><button data-c="ganz" id="cutAll">Ganzen Song trennen</button><span class="lbl" id="cutWhy"></span></div>
+  <div class="edrow"><span class="lbl" id="cutInfo" role="status"></span></div>
+  <p class="lbl" style="padding:0 12px">Der Song liegt auf dem Pi, hier kommen nur das Wellenbild und kurze Hörproben an. Griffe <b>A</b> (Start) und <b>B</b> (Ende) ziehen – der nähere Griff folgt Finger oder Maus. Oben die Übersicht antippen oder ziehen, um zu blättern. „Diesen Teil trennen“ geht beliebig oft, ohne den Song neu zu schicken; ein Stück darf höchstens 15 Minuten lang sein.</p>
 </div>
 <script>
 {
@@ -806,7 +818,9 @@ function shortTitle(nm){
   let out=''; for(const x of w){ const t=x===x.toUpperCase()&&/[A-Z]/.test(x)?x[0]+x.slice(1).toLowerCase():x; if((out+' '+t).trim().length>14&&out) break; out=(out+' '+t).trim(); }
   return out.slice(0,16)||'Spur';
 }
-function shortName(nm){ const r=roleOf(nm); return shortTitle(nm)+(r?' · '+ROLE_AB[r]:''); }
+// Stück aus einem Song auf dem Pi: „<Song> 0:30–0:45_vocals“. Der Strich ist hier keine Trennung „Künstler – Titel“
+const STUECK=/ (\d+:\d\d)–\d+:\d\d(?=(_[a-z]+)?(\.[a-z0-9]+)?$)/i;
+function shortName(nm){ const r=roleOf(nm), st=nm.match(STUECK), t=st?shortTitle(nm.replace(STUECK,'')).slice(0,11).trim()+' '+st[1]:shortTitle(nm); return t+(r?' · '+ROLE_AB[r]:''); }
 function installBuffer(k,buf,nm,meta){
   const sl=SLOTS[k]; if(sl.src&&ctx) stopSrc(sl,ctx.currentTime); const low=nm.toLowerCase();
     sl.buf=buf; sl.dur=buf.duration; sl.role=roleOf(nm); sl.name=(meta&&meta.label)||shortName(nm);
@@ -1794,7 +1808,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.9.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.10.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
@@ -1997,7 +2011,8 @@ $('piTest').onclick=async()=>{ const say=t=>{ $('piInfo').textContent=t; }, b=$(
   catch(e){ say(e.message); } finally{ b.disabled=false; } };
 // Liste aktualisieren, solange der Samples-Tab offen ist: alle 4 s, wenn der Pi rechnet, sonst alle 30 s
 async function piPoll(){ clearTimeout(piTimer); const p=PI; if(!p||curTab!=='smp'||document.hidden) return; let pause=30000;
-  try{ const jobs=await p.jobs(); if(p!==PI) return; piDown=false; piDraw(jobs); if(jobs.some(j=>j.status==='wartet'||j.status==='läuft')) pause=4000; }
+  try{ const jobs=await p.jobs(); let songs=null; try{ songs=await p.songs(); }catch(e){ if(e.status!==404) throw e; }   // 404: Dienst vor 1.2.0
+    if(p!==PI) return; piDown=false; piDraw(jobs,undefined,songs); if(jobs.some(j=>j.status==='wartet'||j.status==='läuft')) pause=4000; }
   catch(e){ if(p!==PI) return; piDown=!!e.ohneNetz; piDraw([],e.message); if(!piDown) pause=0; }   // falsches Passwort: nicht ständig weiter probieren
   sepUi(); clearTimeout(piTimer); if(pause) piTimer=setTimeout(piPoll,pause); }
 document.addEventListener('visibilitychange',piPoll);
@@ -2007,16 +2022,88 @@ function piText(j,davor){ const r=PI_REST(j.restzeit);
   if(j.status==='fehler') return 'Fehler: '+j.fehler;
   return `fertig · ${mmssS(j.dauer)} · ${STEM_ORDER.filter(n=>j.spuren.some(s=>s.name===n&&!s.empty)).map(n=>STEM_DE[n]).join(', ')||'alle Spuren fast leer'}`; }
 let PI_REST=()=>''; PI_LIB.then(m=>{ PI_REST=m.restText; }).catch(()=>{});
-function piDraw(jobs,err){ const neu=JSON.stringify([jobs,err]); if(neu===piShown) return; piShown=neu; const box=$('piJobs'); box.textContent='';
+function piDraw(jobs,err,songs){ const neu=JSON.stringify([jobs,err,songs]); if(neu===piShown) return; piShown=neu; const box=$('piJobs'); box.textContent='';
   const el=(art,text,klasse)=>{ const x=document.createElement(art); if(text) x.textContent=text; if(klasse) x.className=klasse; return x; };
-  if(err){ box.append(el('p',err,'lbl')); return; } if(!jobs.length) return;
-  box.append(el('b','Aufträge auf dem Pi')); let davor=0;
+  if(err){ box.append(el('p',err,'lbl')); return; }
+  if(jobs.length) box.append(el('b','Aufträge auf dem Pi')); let davor=0;
   const zeilen=jobs.map(j=>{ const z=el('div','','lrow'), name=el('b',stemBase(j.name)); name.title=j.name; z.append(name,el('span',piText(j,davor),'lbl')); if(j.status==='wartet'||j.status==='läuft') davor++;
     if(j.status==='läuft'){ const b=el('progress'); b.max=100; b.value=j.fortschritt; b.setAttribute('aria-label','Fortschritt'); z.append(b); }
     if(j.status==='fertig'){ const h=el('button',inBib(j)?'In die Slots laden':'⤓ Ins Archiv holen'); h.onclick=()=>piGet(j); z.append(h); }
     const d=el('button','🗑 Auf dem Pi löschen'); d.onclick=()=>piDel(j); z.append(d); return z; });
-  box.append(...zeilen.reverse()); }   // neueste oben
-const piSend=file=>sepRun('Schicken',async()=>{ sepSay(`Schicke „${file.name}“ an den Pi …`); await PI.senden(file); sepSay(`„${file.name}“ ist auf dem Pi. Er trennt auch weiter, wenn du die App schließt.`); }).then(piPoll);
+  box.append(...zeilen.reverse());   // neueste oben
+  if(songs&&songs.length){ box.append(el('b','Songs auf dem Pi'));
+    for(const s of songs){ const z=el('div','','lrow'), name=el('b',stemBase(s.name)); name.title=s.name; z.append(name,el('span',mmssS(s.dauer),'lbl'));
+      const k=el('button','✂ Schneiden'); k.onclick=()=>cutOpen(s); const d=el('button','🗑'); d.title='Song auf dem Pi löschen'; d.setAttribute('aria-label','Song auf dem Pi löschen'); d.onclick=()=>songDel(s);
+      z.append(k,d); box.append(z); } } }
+// Ab Dienst 1.2.0 bleibt der Song auf dem Pi und das Schnittfenster geht auf; ältere Dienste trennen wie bisher gleich den ganzen Song
+const piSend=file=>sepRun('Schicken',async()=>{ sepSay(`Schicke „${file.name}“ an den Pi …`);
+  if(await PI.kannSchneiden()){ const s=await PI.songHochladen(file); sepSay(`„${stemBase(s.name)}“ liegt auf dem Pi. Wähle das Stück, das getrennt werden soll.`); piShown=''; cutOpen(s); return; }
+  await PI.senden(file); sepSay(`„${file.name}“ ist auf dem Pi und wird ganz getrennt. Pi bitte aktualisieren, dann lassen sich vorher Stücke herausschneiden.`); }).then(piPoll);
+async function songDel(s){ if(!confirm(`„${stemBase(s.name)}“ auf dem Pi löschen?\n\nStücke, die gerade getrennt werden oder fertig sind, bleiben erhalten.`)) return;
+  try{ await PI.songLoeschen(s.id); if(CUT.s&&CUT.s.id===s.id) cutClose(); sepSay(`„${stemBase(s.name)}“ auf dem Pi gelöscht.`); }catch(e){ sepSay('Löschen ging nicht: '+e.message); } piShown=''; piPoll(); }
+
+// --- Schneiden: der Song bleibt auf dem Pi, hier kommen nur Hülle und kurze Hörproben an (schnitt.js) ---
+const SCHNITT_LIB=import('./schnitt.js'); SCHNITT_LIB.catch(()=>{});
+const CUT={s:null,a:null,m:null,ov:null,det:null,detKey:'',timer:0,drag:null,ovDrag:false,src:null,knopf:null,t0:0,von:0,raf:0,focus:null,lauf:0};
+async function cutOpen(s){ let m, p; try{ m=await SCHNITT_LIB; p=await PI.ping(); }catch(e){ sepSay('Schneiden geht gerade nicht: '+e.message); return; }
+  cutHoeren(null); Object.assign(CUT,{s,m,a:m.ansicht(s.dauer,(p.max_minuten||15)*60),ov:null,det:null,detKey:'',focus:null,drag:null,lauf:CUT.lauf+1});
+  $('cutTitle').textContent='✂ '+stemBase(s.name)+' · '+m.mmss(s.dauer); $('cutInfo').textContent=''; $('cut').hidden=false;
+  for(const c of [$('cutOv'),$('cutWave')]){ const r=devicePixelRatio||1; c.width=Math.min(4000,Math.max(200,Math.round(c.clientWidth*r))); c.height=Math.max(20,Math.round(c.clientHeight*r)); }
+  cutDraw(); const lauf=CUT.lauf;
+  try{ const ov=await PI.huelle(s.id,0,s.dauer,$('cutOv').width); if(lauf!==CUT.lauf) return; CUT.ov=ov; cutDraw(); cutDetail(); }
+  catch(e){ if(lauf===CUT.lauf) $('cutInfo').textContent='Wellenbild kam nicht: '+e.message; } }
+function cutClose(){ cutHoeren(null); clearTimeout(CUT.timer); $('cut').hidden=true; Object.assign(CUT,{s:null,a:null,ov:null,det:null,drag:null,lauf:CUT.lauf+1}); }
+// genaue Hülle des Ausschnitts, erst wenn die Ansicht 150 ms still steht
+function cutDetail(){ clearTimeout(CUT.timer); CUT.timer=setTimeout(async()=>{ const a=CUT.a, s=CUT.s; if(!a) return; const key=a.v0+'/'+a.v1, lauf=CUT.lauf;
+  try{ const d=await PI.huelle(s.id,a.v0,Math.min(s.dauer,a.v1),$('cutWave').width); if(lauf===CUT.lauf&&key===a.v0+'/'+a.v1){ CUT.det=d; CUT.detKey=key; cutDraw(); } }catch(e){ /* bleibt bei der gestreckten Übersicht */ } },150); }
+function cutDraw(){ const a=CUT.a; if(!a) return; const D=a.dauer, f=devicePixelRatio||1, ov=CUT.ov;
+  let c=$('cutOv'), x=c.getContext('2d'), W=c.width, H=c.height; x.fillStyle='#14181d'; x.fillRect(0,0,W,H);
+  if(ov){ x.fillStyle='#5b636d'; for(let i=0;i<W;i++){ const hh=Math.max(1,ov[Math.floor(i*ov.length/W)]/255*H*0.9); x.fillRect(i,(H-hh)/2,1,hh); } }
+  x.fillStyle='rgba(74,168,255,.35)'; x.fillRect(a.A/D*W,0,Math.max(2,(a.B-a.A)/D*W),H); x.strokeStyle='#e8eef5'; x.lineWidth=2*f; x.strokeRect(a.v0/D*W,f,Math.max(3,(a.v1-a.v0)/D*W),H-2*f);
+  // Ausschnitt: genaue Hülle, solange sie noch unterwegs ist die gestreckte Übersicht
+  c=$('cutWave'); x=c.getContext('2d'); W=c.width; H=c.height; const X=t=>a.zuX(t,W), genau=CUT.det&&CUT.detKey===a.v0+'/'+a.v1;
+  x.fillStyle='#14181d'; x.fillRect(0,0,W,H); x.fillStyle='rgba(74,168,255,.18)'; x.fillRect(X(a.A),0,X(a.B)-X(a.A),H); x.fillStyle='#a4adb8';
+  if(genau||ov) for(let i=0;i<W;i++){ const v=genau?CUT.det[Math.floor(i*CUT.det.length/W)]:ov[Math.min(ov.length-1,Math.floor(a.zuT(i,W)/D*ov.length))], hh=Math.max(1,v/255*H*0.92); x.fillRect(i,(H-hh)/2,1,hh); }
+  const eng=X(a.B)-X(a.A)<52*f;   // liegen die Griffe dicht beieinander, stehen die Buchstaben außen
+  [['A',a.A],['B',a.B]].forEach(([n,t])=>{ const px=X(t); if(px<-30*f||px>W+30*f) return; const links=(n==='B')===!eng; x.fillStyle='#4aa8ff'; x.fillRect(px-f,0,3*f,H); x.fillRect(links?px-26*f:px,0,26*f,26*f); x.fillStyle='#0b1520'; x.font=`bold ${18*f}px sans-serif`; x.fillText(n,links?px-19*f:px+7*f,19*f); });
+  if(CUT.src){ x.fillStyle='#ffd166'; x.fillRect(X(CUT.von+ctx.currentTime-CUT.t0),0,2*f,H); }
+  const zt=t=>CUT.m.mmss(t)+','+Math.floor(t*10)%10, grund=a.pruefen();
+  $('cutTimes').textContent=`A ${zt(a.A)} · B ${zt(a.B)} · Stück ${zt(a.B-a.A)}`;
+  $('cutGo').disabled=!!grund; $('cutWhy').textContent=grund||''; $('cutAll').hidden=D>a.maxStueck; }
+// Hörprobe vom Pi; derselbe Knopf nochmal hält an
+async function cutHoeren(wo){ const war=CUT.knopf; if(CUT.src){ const q=CUT.src; CUT.src=null; try{ q.stop(); }catch(e){} } cancelAnimationFrame(CUT.raf); $('cutHA').textContent='▶ ab A'; $('cutHB').textContent='▶ bis B'; CUT.knopf=null;
+  if(!wo||war===wo||!CUT.a){ cutDraw(); return; }
+  const a=CUT.a, s=CUT.s, von=wo==='A'?a.A:Math.max(0,a.B-5), dauer=wo==='A'?30:Math.max(0.1,a.B-von), lauf=CUT.lauf, b=$(wo==='A'?'cutHA':'cutHB');
+  CUT.knopf=wo; b.textContent='… lädt';
+  try{ const w=await PI.songTon(s.id,von,dauer); if(lauf!==CUT.lauf||CUT.knopf!==wo) return;
+    if(!ctx) initAudio(); ctx.resume&&ctx.resume();
+    const buf=ctx.createBuffer(1,w.daten.length,w.rate), d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=w.daten[i]/32768;
+    const q=ctx.createBufferSource(); q.buffer=buf; q.connect(ctx.destination); CUT.t0=ctx.currentTime+0.02; CUT.von=von; q.start(CUT.t0); CUT.src=q; b.textContent='■ Stopp';
+    q.onended=()=>{ if(CUT.src===q) cutHoeren(null); };
+    const loop=()=>{ cutDraw(); CUT.raf=requestAnimationFrame(loop); }; CUT.raf=requestAnimationFrame(loop); }
+  catch(e){ if(CUT.knopf===wo){ CUT.knopf=null; b.textContent=wo==='A'?'▶ ab A':'▶ bis B'; $('cutInfo').textContent='Hörprobe ging nicht: '+e.message; } } }
+async function cutTrennen(von,bis){ const s=CUT.s; $('cutGo').disabled=$('cutAll').disabled=true; $('cutInfo').textContent='Schneide auf dem Pi …';
+  try{ const j=await PI.teilTrennen(s.id,von,bis); $('cutInfo').textContent=`„${stemBase(j.name)}“ wird auf dem Pi getrennt. Du kannst gleich das nächste Stück wählen.`; sepSay(`„${stemBase(j.name)}“ wird auf dem Pi getrennt.`); piShown=''; piPoll(); }
+  catch(e){ $('cutInfo').textContent='Trennen ging nicht: '+e.message; }
+  finally{ $('cutAll').disabled=false; cutDraw(); } }
+(function(){
+  const w=$('cutWave'), ov=$('cutOv'), at=(c,e)=>{ const r=c.getBoundingClientRect(); return (e.clientX-r.left)/r.width; };
+  w.addEventListener('pointerdown',e=>{ const a=CUT.a; if(!a) return; w.setPointerCapture(e.pointerId); const t=a.zuT(at(w,e),1);
+    CUT.drag=CUT.focus=Math.abs(t-a.A)<=Math.abs(t-a.B)?'A':'B'; a.setzen(CUT.drag,t); cutDraw(); });
+  w.addEventListener('pointermove',e=>{ if(CUT.drag&&CUT.a){ CUT.a.setzen(CUT.drag,CUT.a.zuT(at(w,e),1)); cutDraw(); } });
+  ['pointerup','pointercancel'].forEach(ev=>w.addEventListener(ev,()=>CUT.drag=null));
+  const ovMove=e=>{ const a=CUT.a; if(!a) return; const span=a.v1-a.v0; a.schieben('ansicht',at(ov,e)*a.dauer-span/2-a.v0); cutDraw(); cutDetail(); };
+  ov.addEventListener('pointerdown',e=>{ if(!CUT.a) return; ov.setPointerCapture(e.pointerId); CUT.ovDrag=true; ovMove(e); });
+  ov.addEventListener('pointermove',e=>{ if(CUT.ovDrag) ovMove(e); }); ['pointerup','pointercancel'].forEach(ev=>ov.addEventListener(ev,()=>CUT.ovDrag=false));
+  $('cutClose').onclick=cutClose;
+  $('cut').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ const k=b.dataset.c, a=CUT.a; if(!a) return; const um=CUT.focus==='A'?a.A:CUT.focus==='B'?a.B:(a.v0+a.v1)/2;
+    if(k==='zi') a.zoom(0.5,um); if(k==='zo') a.zoom(2,um); if(k==='all') a.zoom(1e9,0);
+    if(k==='fit'){ const m=Math.max(1,(a.B-a.A)*0.15); let v0=Math.max(0,a.A-m), v1=Math.min(a.dauer,a.B+m); if(v1-v0<2){ v1=Math.min(a.dauer,v0+2); v0=Math.max(0,v1-2); } a.v0=v0; a.v1=v1; }
+    if(/^[ab][+-]$/.test(k)){ CUT.focus=k[0].toUpperCase(); a.schieben(CUT.focus,k[1]==='+'?0.1:-0.1); }
+    if(k==='hA'||k==='hB'){ cutHoeren(k[1]); return; }
+    if(k==='teil'){ cutTrennen(a.A,a.B); return; } if(k==='ganz'){ cutTrennen(0,a.dauer); return; }
+    cutDraw(); if(['zi','zo','all','fit'].includes(k)) cutDetail(); });
+})();
 // Der Pi legt fertige Spuren selbst in die Bibliothek; „bib“ ist ihre Kennung dort. Fehlt sie (Bibliothek voll), werden sie einzeln geholt
 const inBib=j=>j.spuren.some(s=>s.bib)&&j.spuren.every(s=>s.empty||s.bib);
 const piGet=j=>sepRun('Holen',async()=>{ const da=STEM_ORDER.filter(n=>j.spuren.some(s=>s.name===n&&!s.empty)); let used=0;

@@ -55,7 +55,8 @@ sudo systemctl restart lofi-stems
 |---|---|
 | `threads` | Rechenkerne; 4 ist rund 12 % schneller, lässt aber keinen Kern frei |
 | `max_temp` | ab dieser Temperatur Pause zwischen den Abschnitten (°C) |
-| `max_mb`, `max_minuten` | Grenzen je Song |
+| `max_mb`, `max_minuten` | Grenzen je hochgeladener Datei und je Trennung (ganzer Song oder Stück) |
+| `max_song_minuten`, `songs_gb` | längster Song in der Song-Ablage (Vorgabe 180) und Platz für alle Songs dort (Vorgabe 5) |
 | `speicher_gb`, `reserve_gb` | Obergrenze für alle Aufträge; so viel bleibt auf der Karte immer frei |
 | `bibliothek_gb` | Obergrenze für die Bibliothek, kommt zu `speicher_gb` dazu |
 | `aufraeumen_tage` | fertige Aufträge nach so vielen Tagen löschen; `0` = nie |
@@ -91,6 +92,22 @@ Namen der Spuren: `drums`, `bass`, `other`, `vocals`, `guitar`, `piano`. Fast le
 
 Alles liegt lesbar unter `daten/bibliothek`: je Eintrag eine `.json` und der Ton als `.ton`. Das ist keine
 Datensicherung. Wer eine möchte, kopiert diesen Ordner regelmäßig an einen anderen Ort.
+
+### Songs schneiden (ab 1.2.0)
+
+Ein Song wird einmal hochgeladen und bleibt auf dem Pi; die App wählt daraus Stücke, die einzeln getrennt werden.
+
+| Aufruf | Zweck |
+|---|---|
+| `POST /songs` | Tondatei als Body, Name im Kopf `X-Lofi-Name`; liefert `{id, name, dauer, groesse, angelegt}` |
+| `GET /songs`, `DELETE /songs/{id}` | alle Songs; einen löschen (laufende Stücke haben eine eigene Kopie und laufen weiter) |
+| `GET /songs/{id}/huelle?von&bis&n` | `n` Lautstärke-Werte (1–4000, je 1 Byte) zwischen `von` und `bis` (s) |
+| `GET /songs/{id}/ton?von&dauer` | Hörprobe, höchstens 30 s, WAV mono 24 kHz 16 Bit |
+| `POST /songs/{id}/teile` | JSON `{von, bis}`; legt das Stück als Auftrag `<Song> m:ss–m:ss` an (mindestens 1 s, höchstens `max_minuten`) |
+
+`/ping` meldet dazu `songs: {anzahl, belegt_gb, grenze_gb, max_song_minuten}`; fehlt das, kann der Dienst noch nicht schneiden.
+Die Songs liegen unter `daten/songs`, je Song ein Ordner mit der Datei, `song.json` und `huelle.bin` (100 Werte je Sekunde).
+Gelöscht wird dort nur auf Wunsch.
 
 ## Tests
 

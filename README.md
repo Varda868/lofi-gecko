@@ -15,6 +15,7 @@
 - Song-Modus (Performance aufnehmen und abspielen), Audio-Aufnahme
 - Archiv: geladene Spuren, Sets (kompletter Zustand) und Aufnahmen bleiben dauerhaft im Gerät (IndexedDB)
 - Archiv ordnen nach Neueste, Song, Art oder Sternen, nach Art filtern, 1–5 Sterne für jeden Eintrag
+- Schneiden vor dem Trennen: Song einmal auf den Pi schicken, Stücke mit Griffen A/B wählen, anhören und einzeln trennen lassen (auch am Handy)
 - Gemeinsame Bibliothek: mit einem Raspberry Pi im Heimnetz sehen PC und Handy dasselbe Archiv, Ton wird erst bei Bedarf geholt
 
 Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben im eigenen Browser und, falls eingerichtet, auf dem eigenen Pi.

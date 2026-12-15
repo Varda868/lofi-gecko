@@ -2,6 +2,14 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.10.0 – 2026-12-15
+
+- **Schneiden vor dem Trennen** (braucht Pi-Dienst 1.2.0): Ein geschickter Song bleibt auf dem Pi, im Schnittfenster wählt man mit den Griffen A und B ein Stück, hört es an („▶ ab A“, „▶ bis B“) und lässt nur dieses Stück trennen – beliebig oft aus demselben Song, ohne ihn neu zu schicken; auch am Handy, das nie den ganzen Song lädt
+- **Songs auf dem Pi**: Liste unter den Aufträgen, ✂ öffnet das Schnittfenster wieder, 🗑 löscht den Song nach Rückfrage
+- Stücke heißen `<Song> m:ss–m:ss`; ihre Spuren stehen mit Art im Archiv und zeigen Titel und Startzeit
+- Mit einem älteren Pi-Dienst wird wie bisher der ganze Song getrennt, die App bittet um ein Update
+- **Pi-Dienst 1.2.0**: Song-Ablage (`/songs`) mit Lautstärke-Hülle, Hörprobe und Stück als Auftrag; neue Einstellungen `max_song_minuten` (180) und `songs_gb` (5)
+
 ## 1.9.0 – 2026-12-15
 
 - **Archiv ordnen**: nach Neueste, Song, Art (Gesang, Drums, Bass …) oder Sternen; die Wahl merkt sich das Gerät
