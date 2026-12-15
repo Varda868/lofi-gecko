@@ -20,7 +20,9 @@ class Einstellungen:
     max_ram_mb: int = 2500       # harte Grenze für den Rechenprozess
     max_temp: float = 80         # darüber Pause zwischen den Abschnitten, 0 = aus
     max_mb: float = 150          # je Upload
-    max_minuten: float = 15      # je Song
+    max_minuten: float = 15      # je Trennung (ganzer Song oder Stück)
+    max_song_minuten: float = 180  # je Song in der Song-Ablage (Schneiden)
+    songs_gb: float = 5          # alle Songs der Song-Ablage zusammen
     speicher_gb: float = 10      # alle Aufträge zusammen
     bibliothek_gb: float = 10    # gemeinsame Bibliothek, kommt dazu
     reserve_gb: float = 5        # so viel bleibt auf der Karte immer frei
