@@ -46,6 +46,9 @@
   #play.stop{background:#ff5a5a;border-color:#ff5a5a;color:#2a0606}
   #recBtn{min-width:70px;border-color:#ff5a5a;color:#ff8a8a;font-weight:700;font-variant-numeric:tabular-nums}
   #recBtn.on{background:#ff5a5a;color:#2a0606;animation:blink .8s infinite alternate}
+  #recBtn.pz{background:#5a2a2a;color:#ffb0b0;animation:none}
+  #recPause{min-width:44px;border-color:#ff5a5a;color:#ff8a8a}
+  #recPause.wait{animation:blink .4s infinite alternate}
   #takes{padding:0 12px 6px}
   .take{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
   .take b{flex:1 1 100%;font-size:14px}
@@ -154,6 +157,7 @@
   <span id="topInfo"></span>
   <button id="undoBtn" aria-label="Rückgängig" title="Rückgängig" disabled>↶</button>
   <button id="recBtn" aria-label="Aufnahme">● Rec</button>
+  <button id="recPause" aria-label="Aufnahme pausieren" hidden>⏸</button>
   <button id="play">▶ Start</button>
 </header>
 <main>
@@ -1421,11 +1425,12 @@ $('setSave').onclick=async()=>{ const name=($('setName').value||'').trim()||('Se
 (async()=>{ try{ const ts=(await libAll('takes')).sort((a,b)=>b.id<a.id?-1:1); ts.forEach(t=>{ t.url=URL.createObjectURL(t.blob); takes.push(t); }); drawTakes(); libInfo(); }catch(e){ libOK=false; libInfo(); } })();
 
 // ---------- Aufnahme ----------
-let rec=null, recChunks=[], recT0=0, takes=[], dl=null;
+let rec=null, recChunks=[], recT0=0, recAcc=0, recWait=null, takes=[], dl=null;
+const recSek=()=>recAcc+(rec&&rec.state==='recording'?(performance.now()-recT0)/1000:0);
 (async()=>{ try{ if(window.claude&&window.claude.use) dl=await window.claude.use('downloads'); }catch(e){ dl=null; } drawTakes(); })();
 const stamp=()=>{ const d=new Date(), z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}-${z(d.getMinutes())}`; };
 async function recToggle(){
-  if(rec){ rec.stop(); return; }
+  if(rec){ if(recWait){ clearTimeout(recWait); recWait=null; } rec.stop(); return; }
   if(!ctx) initAudio();
   const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
   if(!recDest||!mt){ status.innerHTML='Aufnehmen wird von diesem Browser nicht unterstützt.'; return; }
@@ -1433,13 +1438,25 @@ async function recToggle(){
   rec=new MediaRecorder(recDest.stream,{mimeType:mt,audioBitsPerSecond:192000}); recChunks=[];
   rec.ondataavailable=e=>{ if(e.data&&e.data.size) recChunks.push(e.data); };
   rec.onstop=()=>{ const blob=new Blob(recChunks,{type:mt}), ext=mt.includes('mp4')?'m4a':'webm';
-    const tk={id:'take-'+Date.now(),blob,ext,bpm,dur:(performance.now()-recT0)/1000,name:'Mor-Lam-Lofi '+stamp()}; libPut('takes',tk).then(()=>{ libInfo(); bibBald(); }).catch(()=>{}); tk.url=URL.createObjectURL(blob); takes.unshift(tk); rec=null;
-    $('recBtn').classList.remove('on'); $('recBtn').textContent='● Rec'; drawTakes();
+    const tk={id:'take-'+Date.now(),blob,ext,bpm,dur:recSek(),name:'Mor-Lam-Lofi '+stamp()}; libPut('takes',tk).then(()=>{ libInfo(); bibBald(); }).catch(()=>{}); tk.url=URL.createObjectURL(blob); takes.unshift(tk); rec=null; recAcc=0;
+    $('recPause').hidden=true; $('recPause').classList.remove('wait'); $('recPause').textContent='⏸'; $('recBtn').classList.remove('on','pz'); $('recBtn').textContent='● Rec'; drawTakes();
     status.innerHTML='Aufnahme fertig – im Tab <b>Samples</b> anhören, speichern oder als Sample laden.'; };
-  rec.start(1000); recT0=performance.now(); $('recBtn').classList.add('on'); status.innerHTML='Aufnahme läuft … nochmal <b>Rec</b> tippen zum Beenden.';
+  rec.start(1000); recT0=performance.now(); recAcc=0; $('recBtn').classList.add('on'); $('recPause').hidden=!rec.pause; status.innerHTML='Aufnahme läuft … <b>⏸</b> pausiert, nochmal <b>Rec</b> tippen zum Beenden.';
 }
 $('recBtn').onclick=recToggle;
-setInterval(()=>{ if(rec){ const s=Math.floor((performance.now()-recT0)/1000); $('recBtn').textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); } },250);
+function recPauseToggle(){
+  if(!rec) return; const b=$('recPause');
+  if(rec.state==='recording'){ recAcc+=(performance.now()-recT0)/1000; rec.pause(); b.textContent='⏺'; b.setAttribute('aria-label','Aufnahme fortsetzen'); $('recBtn').classList.add('pz');
+    status.innerHTML='Aufnahme pausiert – Musik läuft weiter. <b>⏺</b> setzt auf der nächsten Eins wieder ein.'; return; }
+  if(recWait){ clearTimeout(recWait); recWait=null; b.classList.remove('wait'); status.textContent='Wiedereinsatz abgebrochen – weiter pausiert.'; return; }
+  const los=()=>{ recWait=null; if(!rec||rec.state!=='paused') return; rec.resume(); recT0=performance.now(); b.classList.remove('wait'); b.textContent='⏸'; b.setAttribute('aria-label','Aufnahme pausieren'); $('recBtn').classList.remove('pz'); status.innerHTML='Aufnahme läuft weiter … <b>⏸</b> pausiert, <b>Rec</b> beendet.'; };
+  if(!playing||!ctx){ los(); return; }
+  const sd=60/bpm/4; let tb=nextTime+((16-step)%16)*sd; while(tb<ctx.currentTime+0.03) tb+=16*sd;
+  b.classList.add('wait'); status.textContent='Warte auf die nächste Eins …';
+  recWait=setTimeout(los,Math.max(0,(tb-ctx.currentTime)*1000-15));
+}
+$('recPause').onclick=recPauseToggle;
+setInterval(()=>{ if(rec){ const s=Math.floor(recSek()); $('recBtn').textContent='● '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); } },250);
 // Speichern: in der Claude-App über den Download-Dienst, sonst normaler Browser-Download
 async function saveBlob(fn,blob){
   if(dl){ try{ await dl.save({filename:fn,data:blob}); status.innerHTML='Gespeichert: <b>'+fn+'</b>'; }
@@ -1808,7 +1825,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.10.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.10.1'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
