@@ -64,6 +64,7 @@ export function verbindung(adr, schluessel) {
   const auftrag = id => '/jobs/' + encodeURIComponent(id);
   const ping = () => json('/ping');
   const eintrag = (art, id) => `/bib/${encodeURIComponent(art)}/${encodeURIComponent(id)}`;
+  const song = id => '/songs/' + encodeURIComponent(id);
 
   return {
     ping,
@@ -93,5 +94,22 @@ export function verbindung(adr, schluessel) {
       return (await ruf(eintrag(art, id) + '/ton', { method: 'PUT', body: daten })).json();
     },
     ton: async (art, id, von, bis) => (await ruf(eintrag(art, id) + '/ton', bis ? { headers: { Range: `bytes=${von}-${bis - 1}` } } : {})).arrayBuffer(),
+
+    // --- Songs: einmal hochladen, Stücke daraus trennen (Dienst ab 1.2.0) ---
+    kannSchneiden: async () => !!(await ping()).songs,
+    async songHochladen(datei) {
+      const p = await ping(), s = p.songs;   // vorher fragen, siehe senden()
+      if (!s) throw Object.assign(new Error('Pi bitte aktualisieren: Der Dienst dort kann noch keine Songs schneiden'), { alt: true });
+      if (datei.size > p.max_mb * 1e6) throw new Error(`Datei ist größer als ${p.max_mb} MB`);
+      if (s.belegt_gb * 1e9 + datei.size > s.grenze_gb * 1e9) throw new Error('Platz für Songs auf dem Pi ist voll, bitte alte Songs löschen');
+      return (await ruf('/songs', { method: 'POST', body: datei, headers: { 'X-Lofi-Name': encodeURIComponent(datei.name) } })).json();
+    },
+    songs: async () => (await json('/songs')).songs,
+    songLoeschen: id => json(song(id), { method: 'DELETE' }),
+    // n = Breite der Zeichenfläche; der Pi nimmt nur ganze Zahlen von 1 bis 4000
+    huelle: async (id, von, bis, n) => new Uint8Array(await (await ruf(`${song(id)}/huelle?von=${von}&bis=${bis}&n=${Math.min(4000, Math.max(1, Math.round(n)))}`, { frist: 15000 })).arrayBuffer()),
+    songTon: async (id, von, dauer) => wavLesen(await (await ruf(`${song(id)}/ton?von=${von}&dauer=${dauer}`, { frist: 30000 })).arrayBuffer()),
+    // Der Pi schneidet das Stück erst aus (bei 15 min Ton dauert das), darum mehr Zeit als sonst
+    teilTrennen: (id, von, bis) => json(song(id) + '/teile', { frist: 120000, method: 'POST', body: JSON.stringify({ von, bis }), headers: { 'Content-Type': 'application/json' } }),
   };
 }

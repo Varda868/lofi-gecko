@@ -147,3 +147,56 @@ test('Von allein meldet sich die App nur, wenn der Browser es schon erlaubt hat'
   const pi = verbindung('192.168.178.20', 'x'); erlaubt('prompt'); assert.equal(await pi.erlaubt(), false); erlaubt('denied'); assert.equal(await pi.erlaubt(), false);
   erlaubt('granted'); assert.equal(await pi.erlaubt(), true); assert.equal(await verbindung('https://pi.example.org', 'x').erlaubt(), true);
 });
+
+// ---------- Songs schneiden (Dienst ab 1.2.0) ----------
+const SONGS = { ...BIB, songs: { anzahl: 0, belegt_gb: 1, grenze_gb: 5, max_song_minuten: 180 } };
+
+test('Schneiden geht nur mit einem Dienst, der Songs kennt', async () => {
+  erlaubt('granted'); netz([{ body: SONGS }, { body: BIB }]); const pi = verbindung('192.168.178.20', 'x');
+  assert.equal(await pi.kannSchneiden(), true); assert.equal(await pi.kannSchneiden(), false);
+});
+
+test('Song hochladen: Name kodiert, alter Dienst, zu groß oder voll wird vorher gemeldet', async () => {
+  erlaubt('granted'); const datei = new File(['xx'], 'ลาก่อน 50%.mp3');
+  let rufe = netz([{ body: SONGS }, { status: 201, body: { id: 's1', dauer: 3000 } }]); const pi = verbindung('192.168.178.20', 'x');
+  assert.deepEqual(await pi.songHochladen(datei), { id: 's1', dauer: 3000 });
+  assert.deepEqual([rufe[1].method, rufe[1].url, rufe[1].body], ['POST', PI + '/songs', datei]);
+  assert.equal(decodeURIComponent(rufe[1].headers['X-Lofi-Name']), 'ลาก่อน 50%.mp3');
+  rufe = netz([{ body: BIB }]); await assert.rejects(pi.songHochladen(datei), e => /Pi bitte aktualisieren/.test(e.message) && e.alt === true); assert.equal(rufe.length, 1);
+  rufe = netz([{ body: { ...SONGS, max_mb: 0.000001 } }]); await assert.rejects(pi.songHochladen(datei), /größer als/); assert.equal(rufe.length, 1);
+  rufe = netz([{ body: { ...SONGS, songs: { ...SONGS.songs, belegt_gb: 5 } } }]); await assert.rejects(pi.songHochladen(datei), /voll/); assert.equal(rufe.length, 1);
+});
+
+test('Songs auflisten und löschen, Kennung kodiert', async () => {
+  erlaubt('granted'); const rufe = netz([{ body: { songs: [{ id: 's1' }] } }, { body: { geloescht: 's/1' } }]); const pi = verbindung('192.168.178.20', 'x');
+  assert.deepEqual(await pi.songs(), [{ id: 's1' }]); await pi.songLoeschen('s/1');
+  assert.deepEqual([rufe[0].method ?? 'GET', rufe[0].url], ['GET', PI + '/songs']);
+  assert.deepEqual([rufe[1].method, rufe[1].url], ['DELETE', PI + '/songs/s%2F1']);
+});
+
+test('Hülle kommt als Bytes in der verlangten Anzahl', async () => {
+  erlaubt('granted'); const roh = new Uint8Array([0, 7, 255, 3]).buffer, rufe = netz([{ body: roh }, { body: roh }]); const pi = verbindung('192.168.178.20', 'x');
+  const h = await pi.huelle('s1', 12.5, 40, 4);
+  assert.ok(h instanceof Uint8Array); assert.deepEqual([...h], [0, 7, 255, 3]);
+  assert.equal(rufe[0].url, PI + '/songs/s1/huelle?von=12.5&bis=40&n=4');
+  await pi.huelle('s1', 0, 40, 799.6); assert.match(rufe[1].url, /&n=800$/);   // Breite der Zeichenfläche, ganzzahlig
+});
+
+test('Hörprobe kommt als lesbarer Ton', async () => {
+  erlaubt('granted'); const rufe = netz([{ body: wav() }]);
+  const t = await verbindung('192.168.178.20', 'x').songTon('s1', 30, 30);
+  assert.equal(t.rate, 24000); assert.equal(t.daten.length, 4); assert.equal(rufe[0].url, PI + '/songs/s1/ton?von=30&dauer=30');
+});
+
+test('Stück trennen schickt von und bis als JSON', async () => {
+  erlaubt('granted'); const rufe = netz([{ status: 201, body: { id: 'a1', name: 'x 0:30–0:45.wav' } }]);
+  assert.deepEqual(await verbindung('192.168.178.20', 'x').teilTrennen('s1', 30, 45.5), { id: 'a1', name: 'x 0:30–0:45.wav' });
+  assert.deepEqual([rufe[0].method, rufe[0].url], ['POST', PI + '/songs/s1/teile']);
+  assert.deepEqual(JSON.parse(rufe[0].body), { von: 30, bis: 45.5 }); assert.equal(rufe[0].headers['Content-Type'], 'application/json');
+  assert.ok(rufe[0].signal, 'mit Frist');
+});
+
+test('Fehler beim Stück kommen mit dem Text vom Pi an', async () => {
+  erlaubt('granted'); netz([{ status: 400, body: { fehler: 'Stück ist länger als 15 Minuten' } }]);
+  await assert.rejects(verbindung('192.168.178.20', 'x').teilTrennen('s1', 0, 1000), /^Error: Stück ist länger als 15 Minuten$/);
+});
