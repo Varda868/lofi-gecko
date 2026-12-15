@@ -1,7 +1,8 @@
-"""HTTP-Dienst: Lieder annehmen, Fortschritt zeigen, fertige Spuren ausliefern, Bibliothek abgleichen."""
+"""HTTP-Dienst: Lieder annehmen, Fortschritt zeigen, fertige Spuren ausliefern, Bibliothek abgleichen, Songs schneiden."""
 import contextlib
 import json
 import logging
+import math
 import secrets
 import shutil
 from pathlib import Path
@@ -18,8 +19,9 @@ from . import SPUREN, VERSION
 from .bibliothek import MAX_META, Bibliothek, Voll
 from .einstellungen import laden
 from .geraet import temperatur
-from .lager import Lager, Unbekannt
+from .lager import Lager, Unbekannt, songname
 from .passwort import Pruefer
+from .songs import Abgelehnt, Songs, zeit_text
 from .warteschlange import Warteschlange
 
 log = logging.getLogger("lofi_stems")
@@ -87,6 +89,7 @@ def app_bauen(datei):
     lager = Lager(daten, neustart=True)
     bibliothek = Bibliothek(daten, einst.bibliothek_gb * GB)
     schlange = Warteschlange(lager, einst, datei, bibliothek)
+    songs = Songs(daten, einst)
 
     def frei():
         return shutil.disk_usage(daten).free
@@ -101,7 +104,9 @@ def app_bauen(datei):
             "speicher_gb": einst.speicher_gb, "max_mb": einst.max_mb, "max_minuten": einst.max_minuten,
             "aufraeumen_tage": einst.aufraeumen_tage,
             "bibliothek": {"eintraege": sum(not e["geloescht"] for e in bibliothek.seit(0)[1]),
-                           "belegt_gb": round(bibliothek.belegt() / GB, 2), "grenze_gb": einst.bibliothek_gb}})
+                           "belegt_gb": round(bibliothek.belegt() / GB, 2), "grenze_gb": einst.bibliothek_gb},
+            "songs": {"anzahl": len(songs.alle()), "belegt_gb": round(songs.belegt() / GB, 2), "grenze_gb": einst.songs_gb,
+                      "max_song_minuten": einst.max_song_minuten}})
 
     @contextlib.asynccontextmanager
     async def empfangen(request, grenze):
@@ -197,6 +202,67 @@ def app_bauen(datei):
         log.info("Bibliothek: %s/%s auf Wunsch gelöscht", e["art"], e["id"])
         return JSONResponse(e)
 
+    # ---------- Songs: einmal hochladen, Stücke daraus trennen ----------
+
+    def zahl(request, name, ganz=False):
+        roh = request.query_params.get(name, "")
+        try:
+            x = int(roh) if ganz else float(roh)
+        except ValueError:
+            raise HTTPException(400, f"{name} muss eine Zahl sein")
+        if not math.isfinite(x):
+            raise HTTPException(400, f"{name} muss eine Zahl sein")
+        return x
+
+    async def songs_liste(request):
+        return JSONResponse({"songs": songs.alle()})
+
+    async def song_annehmen(request):
+        if songs.belegt() >= einst.songs_gb * GB or frei() < einst.reserve_gb * GB:
+            raise HTTPException(507, "Platz für Songs auf dem Pi ist voll, bitte alte Songs löschen")
+        async with empfangen(request, int(einst.max_mb * 1e6)) as ablage:
+            s = await run_in_threadpool(songs.anlegen, unquote(request.headers.get("x-lofi-name", "")), ablage)
+        log.info("Song %s angelegt (%.0f s)", s["id"], s["dauer"])
+        return JSONResponse(s, status_code=201)
+
+    async def song_loeschen(request):
+        kennung = request.path_params["kennung"]
+        await run_in_threadpool(songs.loeschen, kennung)
+        log.info("Song %s auf Wunsch gelöscht", kennung)
+        return JSONResponse({"geloescht": kennung})
+
+    async def song_huelle(request):
+        werte = songs.huelle(request.path_params["kennung"], zahl(request, "von"), zahl(request, "bis"), zahl(request, "n", True))
+        return Response(werte, media_type="application/octet-stream")
+
+    async def song_ton(request):
+        kennung, von, dauer = request.path_params["kennung"], zahl(request, "von"), zahl(request, "dauer")
+        return Response(await run_in_threadpool(songs.ton, kennung, von, dauer), media_type="audio/wav")
+
+    async def teil_trennen(request):
+        s = songs.holen(request.path_params["kennung"])
+        async with empfangen(request, 10_000) as ablage:
+            try:
+                roh = json.loads(ablage.read_text(encoding="utf-8"))
+                von, bis = roh["von"], roh["bis"]
+            except (ValueError, KeyError, TypeError):
+                raise HTTPException(400, "von und bis fehlen")
+        if lager.belegt() >= einst.speicher_gb * GB or frei() < einst.reserve_gb * GB:
+            raise HTTPException(507, "Speicher auf dem Pi ist voll, bitte alte Aufträge löschen")
+        stueck = annahme / secrets.token_hex(8)
+        try:
+            await run_in_threadpool(songs.stueck, s["id"], von, bis, stueck)
+            # „.wav“, damit ein Punkt im Songnamen nicht als Endung gilt: songname()/stemBase schneiden nur sie ab
+            a = lager.anlegen(f"{songname(s['name'])} {zeit_text(von)}–{zeit_text(bis)}.wav", stueck)
+        finally:
+            stueck.unlink(missing_ok=True)
+        schlange.wecken()
+        log.info("Stück %s aus Song %s angelegt", a["id"], s["id"])
+        return JSONResponse(_sicht(a), status_code=201)
+
+    async def abgelehnt(request, e):
+        return _fehler(400, str(e))
+
     async def voll(request, e):
         return _fehler(507, str(e))
 
@@ -212,13 +278,17 @@ def app_bauen(datei):
         yield
         await run_in_threadpool(schlange.beenden)
 
-    app = Starlette(lifespan=laufzeit, exception_handlers={Unbekannt: unbekannt, Voll: voll, HTTPException: http_fehler}, routes=[
+    app = Starlette(lifespan=laufzeit, exception_handlers={Unbekannt: unbekannt, Voll: voll, Abgelehnt: abgelehnt, HTTPException: http_fehler}, routes=[
         Route("/ping", ping), Route("/jobs", auflisten), Route("/jobs", annehmen, methods=["POST"]),
         Route("/jobs/{kennung}", zeigen), Route("/jobs/{kennung}", loeschen, methods=["DELETE"]),
         Route("/jobs/{kennung}/stems/{name}", spur),
         Route("/bib", bib_liste),
         Route("/bib/{art}/{kennung}", bib_sichern, methods=["PUT"]),
         Route("/bib/{art}/{kennung}", bib_loeschen, methods=["DELETE"]),
-        Route("/bib/{art}/{kennung}/ton", bib_ton), Route("/bib/{art}/{kennung}/ton", bib_ton_annehmen, methods=["PUT"])])
+        Route("/bib/{art}/{kennung}/ton", bib_ton), Route("/bib/{art}/{kennung}/ton", bib_ton_annehmen, methods=["PUT"]),
+        Route("/songs", songs_liste), Route("/songs", song_annehmen, methods=["POST"]),
+        Route("/songs/{kennung}", song_loeschen, methods=["DELETE"]),
+        Route("/songs/{kennung}/huelle", song_huelle), Route("/songs/{kennung}/ton", song_ton),
+        Route("/songs/{kennung}/teile", teil_trennen, methods=["POST"])])
     app.add_middleware(Schranke, pruefer=Pruefer(einst.key_hash), herkunft=einst.herkunft)
     return app

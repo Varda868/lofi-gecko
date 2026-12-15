@@ -60,7 +60,10 @@ def warten(c, kennung, *status, frist=60):
 
 @pytest.mark.parametrize("methode,pfad", [
     ("GET", "/ping"), ("GET", "/jobs"), ("POST", "/jobs"), ("GET", "/jobs/0123456789abcdef"),
-    ("GET", "/jobs/0123456789abcdef/stems/drums"), ("DELETE", "/jobs/0123456789abcdef"), ("GET", "/gibtsnicht")])
+    ("GET", "/jobs/0123456789abcdef/stems/drums"), ("DELETE", "/jobs/0123456789abcdef"), ("GET", "/gibtsnicht"),
+    ("GET", "/songs"), ("POST", "/songs"), ("DELETE", "/songs/0123456789abcdef"),
+    ("GET", "/songs/0123456789abcdef/huelle?von=0&bis=1&n=10"), ("GET", "/songs/0123456789abcdef/ton?von=0&dauer=1"),
+    ("POST", "/songs/0123456789abcdef/teile")])
 def test_ohne_schluessel_geht_nichts(c, methode, pfad):
     assert c.request(methode, pfad, headers={"X-Lofi-Key": ""}).status_code == 401
     assert c.request(methode, pfad, headers={"X-Lofi-Key": "falsch"}).status_code == 401
