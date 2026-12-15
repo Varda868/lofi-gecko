@@ -896,7 +896,7 @@ function drawSlots(){
         if(taps.length>=4){ const iv=(taps[taps.length-1]-taps[0])/(taps.length-1), outB=60000/iv; setSlot(sl,{bpm:Math.round(outB/rateOf(sl)*10)/10}); status.innerHTML=`Getippt: ${Math.round(outB)} BPM gehört → Original ${sl.bpm} BPM.`; }
         else status.innerHTML=`Beim Vorhören im Takt mittippen … (${taps.length}/4)`; }
       if(a==='key') matchKey(sl);
-      if(a==='del'){ if(ctx) stopSrc(sl,ctx.currentTime); const g=sl.group; Object.assign(sl,{buf:null,name:'',group:null,peaks:null,onset:null}); tracks[10+sl.k].name='Sample '+(sl.k+1); tracks[10+sl.k].on=false;
+      if(a==='del'){ if(ctx) stopSrc(sl,ctx.currentTime); const g=sl.group; slotUid(sl); GONE.set(sl.uid,{buf:sl.buf,peaks:sl.peaks,onset:sl.onset}); while(GONE.size>4) GONE.delete(GONE.keys().next().value); Object.assign(sl,{buf:null,name:'',group:null,peaks:null,onset:null}); tracks[10+sl.k].name='Sample '+(sl.k+1); tracks[10+sl.k].on=false;
         const rest=SLOTS.filter(o=>o.buf&&o.group===g); if(rest.length===1) rest[0].group=null; buildGrid(); buildMixer(); drawSlots(); }
     };
   });
@@ -1710,20 +1710,24 @@ $('sxfade').onchange=e=>{ $('squant').value=e.target.value==='soft'?'cycle2':'ba
 
 // ---------- Rückgängig: leichter Zustand (ohne Audiodaten) nach jeder Bedienung, max. 50 Schritte ----------
 const UNDO=[]; let undoBusy=false, ptrDown=0, lastUser=0;
+// entfernte Slots: Ton bleibt (max. 4) im Speicher, damit ↶ sie zurückholen kann
+const GONE=new Map(); let UID=0;
+function slotUid(sl){ if(sl.buf&&sl._uidBuf!==sl.buf){ sl._uidBuf=sl.buf; sl.uid=++UID; } return sl.uid; }
 function uiSnap(){ const {cutoff,radio,...p}=P;
   return JSON.stringify({tr:tracks.map(t=>[t.on,t.vol,t.knead||0,t.len||0,t.pitch||0,GEN[t.type]?t.vars:0]),g:[prog,BSEL,MSEL],scene,p,root,keyLock,chops,chopBars,cp:CP.pitch,pat:chopPat.ev,pb:chopPat.bars,KIT,kitOn,kitSlot,chopSlot,ds:{...DSEL},ch:CSEL.chord,
-    sl:SLOTS.map(s=>s.buf?[s.start,s.len,s.bpm,s.mode,s.group,s.keep!==false,s.name]:null)}); }
+    sl:SLOTS.map(s=>s.buf?[s.start,s.len,s.bpm,s.mode,s.group,s.keep!==false,s.name,slotUid(s)]:null)}); }
 function undoCheck(){ if(undoBusy||ptrDown>0||pending.size||releaseAtBar.size||pendScene!==null) return;
   const s=uiSnap(); if(UNDO[UNDO.length-1]!==s){ UNDO.push(s); if(UNDO.length>51) UNDO.shift(); } $('undoBtn').disabled=UNDO.length<2; }
-function undo(){ if(UNDO.length<2) return; undoBusy=true; UNDO.pop(); const s=JSON.parse(UNDO[UNDO.length-1]);
+function undo(){ if(UNDO.length<2) return; undoBusy=true; UNDO.pop(); const s=JSON.parse(UNDO[UNDO.length-1]); let back=false;
   s.tr.forEach(([on,vol,kn,ln,pt,vs],i)=>{ if(tracks[i]){ tracks[i].on=on; tracks[i].vol=vol; tracks[i].knead=kn||0; tracks[i].len=ln||0; tracks[i].pitch=pt||0; if(vs) tracks[i].vars=vs; } });
   if(s.g){ [prog,BSEL,MSEL]=s.g; pendProg=null; drawProg(); } scene=s.scene; pendScene=null; pending.clear();
   Object.assign(P,s.p); bpm=P.tempo*P.speed; $('bpm').value=Math.round(bpm); if(ctx){ updateDelayTime(); applyEcho(); if(revSend) revSend.gain.value=P.hall; applyCrunch(); applyWarm(); }
   root=s.root; $('root').value=String(root); $('tune').value=P.tune; $('tuneV').textContent=P.tune+' Cent'; keyLock=s.keyLock;
   chops=s.chops; chopBars=s.chopBars; CP.pitch=s.cp; chopPat.ev=s.pat; chopPat.bars=s.pb; KIT=s.KIT; Object.assign(DSEL,s.ds||{}); CSEL.chord=s.ch||'khaen'; syncKitOn(); kitSlot=s.kitSlot; drawDrums(); chopSlot=s.chopSlot;
-  s.sl.forEach((v,k)=>{ const sl=SLOTS[k]; if(!v||!sl.buf) return; const [start,len,b,mode,group,keep,name]=v; const ch=sl.start!==start||sl.len!==len||sl.bpm!==b||sl.keep!==keep||sl.mode!==mode;
+  s.sl.forEach((v,k)=>{ const sl=SLOTS[k]; if(!v) return; const [start,len,b,mode,group,keep,name,uid]=v;
+    if(!sl.buf){ const g=GONE.get(uid); if(!g) return; Object.assign(sl,g); sl._uidBuf=g.buf; sl.uid=uid; GONE.delete(uid); back=true; } const ch=sl.start!==start||sl.len!==len||sl.bpm!==b||sl.keep!==keep||sl.mode!==mode;
     Object.assign(sl,{start,len,bpm:b,mode,group,keep,name}); tracks[10+k].name=name; if(ch&&sl.src&&ctx) stopSrc(sl,ctx.currentTime); });
-  setKeyTarget(); prepAll(); refreshActive(); buildMixer(); drawSlots(); drawKit(); showKnob(); setPlayMode(playMode); dirty=true;
+  if(back) buildGrid(); setKeyTarget(); prepAll(); refreshActive(); buildMixer(); drawSlots(); drawKit(); showKnob(); setPlayMode(playMode); dirty=true;
   $('undoBtn').disabled=UNDO.length<2; status.innerHTML='Rückgängig gemacht.'; setTimeout(()=>undoBusy=false,50); }
 $('undoBtn').onclick=e=>{ e.stopPropagation(); undo(); };
 document.addEventListener('pointerdown',()=>{ ptrDown++; lastUser=performance.now(); },true);
@@ -1825,7 +1829,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.10.1'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.10.2'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},

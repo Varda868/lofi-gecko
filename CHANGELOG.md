@@ -2,6 +2,10 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.10.2 – 2026-12-15
+
+- **↶ holt entfernte Slots zurück**: Beim Entfernen bleibt der Ton (die letzten 4) im Speicher; Rückgängig setzt ihn mit Ausschnitt, Tempo, Modus, Name und Ein/Aus wieder in denselben Slot, solange der leer ist. Nach Neuladen der App nicht mehr möglich.
+
 ## 1.10.1 – 2026-12-15
 
 - **Pause bei der Aufnahme**: Neben ● Rec erscheint während einer Aufnahme ⏸. Pausiert nur die Aufnahme, die Musik läuft weiter; ⏺ setzt auf der nächsten Eins wieder ein (Taste blinkt bis dahin, nochmal tippen bricht ab). Alles landet in einer Datei, Zeitanzeige und Länge zählen nur die aufgenommene Zeit.
