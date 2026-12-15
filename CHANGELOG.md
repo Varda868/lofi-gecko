@@ -2,6 +2,10 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.8.1 – 2026-12-15
+
+- Vinyl-Rauschen und Leiern laufen nur noch, solange der Beat spielt. Bisher rauschte es nach dem Stoppen und nach jedem Vorhören leise weiter
+
 ## 1.8.0 – 2026-12-15
 
 - **Gemeinsame Bibliothek auf dem Pi**: Spuren, Sets, Aufnahmen und eigene Namen liegen gesammelt auf dem Raspberry Pi, alle Geräte zeigen dieselbe Liste. Abgleich im Heimnetz von allein, unterwegs arbeitest du normal weiter

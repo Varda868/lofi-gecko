@@ -550,7 +550,7 @@ function mutated(base,i){
   return {...base,pat:p.join(''),notes};
 }
 let vinylLvl=-1;
-function applyVinyl(){ const v=tracks[8]&&tracks[8].on&&!(solo.size&&!solo.has(8))?0.6*tracks[8].vol:0; if(v===vinylLvl) return; vinylLvl=v; if(hissG) hissG.gain.setTargetAtTime(0.022*v,ctx.currentTime,0.3); if(wobG) wobG.gain.setTargetAtTime(0.0025*v,ctx.currentTime,0.3); }
+function applyVinyl(){ const v=playing&&tracks[8]&&tracks[8].on&&!(solo.size&&!solo.has(8))?0.6*tracks[8].vol:0; if(v===vinylLvl) return; vinylLvl=v; if(hissG) hissG.gain.setTargetAtTime(0.022*v,ctx.currentTime,0.3); if(wobG) wobG.gain.setTargetAtTime(0.0025*v,ctx.currentTime,0.3); }
 function refreshActive(){
   active=tracks.map((t,i)=>t.vars[SCENES[scene][i]]);
   if(mutate){ const n=1+Math.floor(Math.random()*2); for(let k=0;k<n;k++){ const i=MUTABLE[Math.floor(Math.random()*MUTABLE.length)]; active[i]=mutated(active[i],i); } }
@@ -627,7 +627,7 @@ async function start(){
 function stop(){ if(bibOffen) bibBald(3000); if(FX.stop){ FX.stop.latched=false; FX.stop.releasing=false; FX.stop.mark(); } if(ctx) atmoStop(); if(FX.radio) FX.radio.reset(); if(rainBus){ rainBus.gain.cancelScheduledValues(0); rainBus.gain.value=0; } RAIN.on=false; RAIN.until=0;
   if(transOn&&ctx){ transOn=false; filt.frequency.cancelScheduledValues(ctx.currentTime); filt.frequency.setTargetAtTime(P.cutoff,ctx.currentTime,0.05); applyEcho(); } keyCents=keyTarget;
   SLOTS.forEach(sl=>stopSrc(sl,ctx?ctx.currentTime:0));
-  playing=false; clearInterval(timer); uiQueue.length=0; uiStep=-1;
+  playing=false; applyVinyl(); clearInterval(timer); uiQueue.length=0; uiStep=-1;   // Rauschen und Leiern nur, solange der Beat läuft
   pending.forEach(i=>tracks[i].on=!tracks[i].on); pending.clear();
   if(pendScene!==null){ scene=pendScene; pendScene=null; refreshActive(); }
   dirty=true;
@@ -1771,7 +1771,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.8.0'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.8.1'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},
