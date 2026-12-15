@@ -137,6 +137,8 @@
   .lmehr{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
   .lmehr[hidden]{display:none}
   .lrow button,.take button{min-width:44px}
+  .artwahl{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 0}.artwahl button{min-height:44px}.artwahl button.sel{background:var(--acc);color:#0b1520;border-color:var(--acc)}
+  .sterne{display:inline-flex;flex:none}.lrow .sterne button,.take .sterne button{min-width:30px;width:30px;min-height:44px;padding:0;border:none;background:none;font-size:20px;line-height:1;color:var(--acc)}
   .lsec{padding:4px 12px 10px}
   .bar[hidden],.filebtn[hidden]{display:none}
   #piJobs progress{flex:1 1 100%;width:100%;height:6px;accent-color:var(--acc)} #piJobs .lrow .lbl{flex:1 1 100%}
@@ -199,10 +201,12 @@
   <section class="tab" id="tab-lib">
     <div class="bar"><b>Archiv</b><span class="lbl" id="libInfo">Speicher wird geprüft …</span></div>
     <div class="bar" id="bibBar" style="padding-top:0" hidden><button id="bibGo">↻ Mit dem Pi abgleichen</button><span class="lbl" id="bibInfo" role="status"></span></div>
+    <div class="bar" style="padding-top:0"><label class="lbl" for="libNach">Ordnen</label><select id="libNach"><option value="neu">Neueste zuerst</option><option value="song">Song</option><option value="art">Art</option><option value="sterne">Sterne</option></select></div>
     <div class="lsec"><div class="srow2"><input id="setName" placeholder="Name für das Set" style="flex:1;min-width:0"><button id="setSave">Set speichern</button></div>
       <p class="lbl" style="margin:6px 0 0">Ein Set merkt sich alles: Spuren, Ausschnitte, Mixer, Szenen, Chops, Muster, Drum-Kit, Tonart und deinen Song.</p>
       <div id="libSets"></div></div>
     <div class="bar" style="padding-bottom:0"><b>Spuren und Samples</b><span class="lbl">Jede geladene Datei landet automatisch hier.</span></div>
+    <div class="artwahl" id="libArt" role="group" aria-label="Nach Art filtern"></div>
     <div class="lsec" id="libFiles"></div>
     <div class="bar" style="padding-bottom:0"><b>Tracks (Aufnahmen)</b><span class="lbl">● Rec oben nimmt alles auf, was du hörst.</span><button id="songAudio">Song als Aufnahme</button></div>
     <div id="takes"><p class="lbl">Noch keine Aufnahme.</p></div>
@@ -224,7 +228,7 @@
     </details>
     <div id="help"><b>Version:</b> <span id="appVer"></span><br><b>Spurtrennung (Pi):</b> Unter Setup → „Spurtrenner und Bibliothek (Pi)“ Adresse und Schlüssel des Raspberry Pi eintragen und „Verbindung testen“. Chrome fragt einmal, ob die Seite auf das lokale Netzwerk zugreifen darf: zulassen. Danach schickt „🧩 An den Pi schicken“ im Samples-Tab einen Song zum Trennen, auch vom Handy aus. Der Pi braucht rund 5–6 Minuten je Minute Musik und rechnet weiter, wenn die App zu ist. Die fertigen Spuren stehen danach im Archiv, „In die Slots laden“ holt sie sofort. Geht nur im Heimnetz und mit Chrome oder Edge. Der Pi-Dienst liegt im Repo unter pi-stems.<br>
       <b>Bibliothek (Pi):</b> Ist ein Pi eingetragen, landen Spuren, Sets, Aufnahmen und deine Namen auch dort, und alle deine Geräte zeigen dieselbe Liste. Abgeglichen wird im Heimnetz von allein, Ton wird nur hochgeladen, wenn keine Musik läuft. Im Archiv steht bei jedem Eintrag, wo er liegt. „Nur auf dem Pi“ heißt: Der Ton wird beim Laden geholt, unterwegs fehlt er. Über „⋯“ kannst du ihn auf diesem Gerät behalten, von diesem Gerät entfernen oder auf dem Pi löschen; Kopien auf anderen Geräten bleiben dabei immer erhalten. „Auf diesem Gerät behalten“ bei einem Set holt alle seine Spuren mit. Die Bibliothek liegt auf der Speicherkarte des Pi und ersetzt keine Datensicherung.<br>
-      <b>Spurtrennung im Browser:</b> Notlösung am PC ohne Pi. Braucht rund 5 Minuten je Minute Musik (gemessen auf einem Laptop) und gut 1 GB Arbeitsspeicher, die Seite muss dabei offen bleiben. Beim ersten Mal ca. 136 MB Download. Modell in beiden Fällen: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
+      <b>Spurtrennung im Browser:</b> Notlösung am PC ohne Pi. Braucht rund 5 Minuten je Minute Musik (gemessen auf einem Laptop) und gut 1 GB Arbeitsspeicher, die Seite muss dabei offen bleiben. Beim ersten Mal ca. 136 MB Download. Modell in beiden Fällen: HTDemucs 6s (Meta, MIT) als ONNX von StemSplit.<br><b>MP3-Export:</b> nutzt LAME (lamejs, LGPL, lame.sourceforge.net).<br><b>Archiv:</b> „Ordnen“ sortiert nach Neueste, Song, Art oder Sternen, die Knöpfe über den Spuren filtern nach Art. Sterne antippen bewertet, den höchsten nochmal antippen nimmt sie weg; mit dem Pi sehen alle Geräte dieselben Sterne.<br><b>Pads:</b> Tippen = Spur an/aus zum nächsten Takt. Halten = sofort, solange gedrückt.<br>
       <b>Vinyl</b> (Taste 9) = Knistern, Rauschen und Leiern; wie stark, regelst du im Mixer.<br>
       <b>FX:</b> XY-Feld = links/rechts Filter, unten/oben Radio. Echo hat einen eigenen Regler. Radio (klingt wie aus einem alten Radio/Telefon) wechselt auf dem nächsten Schlag: halten = solange gedrückt, kurz tippen = bleibt an bis zum nächsten Tippen. Echo-Wurf wirkt, solange du drückst. Plattenstopp: halten = Platte bremst, loslassen = läuft an; kurz tippen = Platte steht, nochmal tippen = Einsatz auf der nächsten Eins. Shot spielt den Ausschnitt eines Samples einmal ab, auch wenn die Platte steht.<br>
       <b>Pad-Drehregler:</b> M wechselt, was er steuert – Filter, Echo und alle Regler im FX-Tab.<br>
@@ -1366,18 +1370,35 @@ async function libBehalten(art,o,fehlt=[]){ const datensatz=(a,x)=>({...x,geaend
 async function drawLib(){
   if(!libOK){ libInfo(); return; }
   try{
-    const h=await hierIds(), alle=async art=>[...await libAll(art),...(BIB?BIB.nurPi(art,h[art]):[])].sort((a,b)=>b.created-a.created), sets=await alle('sets'), files=await alle('files');
+    await ARCHIV_LIB.catch(()=>null); archLeiste();
+    const h=await hierIds(), alle=async art=>[...await libAll(art),...(BIB?BIB.nurPi(art,h[art]):[])], A=ARCHIV;
+    const sets=A?A.ordnen(await alle('sets'),{nach:ARCH.nach==='sterne'?'sterne':'neu'}):(await alle('sets')).sort((a,b)=>b.created-a.created);
+    const alleFiles=await alle('files'), files=A?A.ordnen(alleFiles,ARCH):alleFiles.sort((a,b)=>b.created-a.created);
     const dt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
     const zeile=(art,o,info,tasten,nachNamen)=>{ const z=document.createElement('div'), b=document.createElement('b'), i=document.createElement('span'); z.className='lrow'; b.className='rn'; b.textContent=libName(art,o)+' ✎'; b.title=o.file||''; i.className='lbl'; i.textContent=info;
-      b.onclick=async()=>{ const v=askName(libName(art,o)); if(!v) return; try{ await libAendern(art,o.id,nachNamen(v)); }catch(e){ status.textContent=e.message; } drawLib(); }; z.append(b,i,...tasten,...ortTeile(art,o,h)); return z; };
+      b.onclick=async()=>{ const v=askName(libName(art,o)); if(!v) return; try{ await libAendern(art,o.id,nachNamen(v)); }catch(e){ status.textContent=e.message; } drawLib(); }; z.append(b,i,sterneTeile(art,o,drawLib),...tasten,...ortTeile(art,o,h)); return z; };
     const leer=text=>{ const p=document.createElement('p'); p.className='lbl'; p.textContent=text; return p; };
     $('libSets').replaceChildren(...sets.length?sets.map(s=>zeile('sets',s,dt(s.created),[taste('Laden',async()=>{ await applySet(s); showTab('play'); })],v=>({name:v}))):[leer('Noch kein Set gespeichert.')]);
     $('libFiles').replaceChildren(...files.length?files.map(f=>zeile('files',f,`${mmss(f.dur)} · ${f.bpm?f.bpm+' BPM · ':''}${Math.round(f.size/1048576)} MB`,[taste('▶',b=>libHear(f.id,b),'Probehören'),
       taste('⤓ WAV',async()=>{ const pc=await libPcm(f.id); if(pc) await saveBlob((libName('files',f).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Sample')+'.wav',wavBlob(pc,SR_S)); },'Als WAV-Datei speichern'),
       taste('In Slot laden',async()=>{ const k=SLOTS.findIndex(s=>!s.buf), sl=await libLoadToSlot(f.id,k<0?0:k); if(sl) status.innerHTML=`<b>${esc(sl.name)}</b> liegt jetzt auf S${sl.k+1}.`; })],
-      v=>{ const label=v.slice(0,20); SLOTS.forEach(sl=>{ if(sl.fileId===f.id){ sl.name=label; tracks[10+sl.k].name=label; } }); buildMixer(); if(playMode==='pads') buildGrid(); return {label}; })):[leer('Noch nichts gespeichert – lade im Tab Samples eine Spur.')]);
+      v=>{ const label=v.slice(0,20); SLOTS.forEach(sl=>{ if(sl.fileId===f.id){ sl.name=label; tracks[10+sl.k].name=label; } }); buildMixer(); if(playMode==='pads') buildGrid(); return {label}; })):[leer(alleFiles.length?'Keine Spur dieser Art.':'Noch nichts gespeichert – lade im Tab Samples eine Spur.')]);
   }catch(e){ libOK=false; libInfo(); }
 }
+// ---------- Archiv ordnen und Sterne (archiv.js) ----------
+let ARCHIV=null; const ARCHIV_LIB=import('./archiv.js').then(m=>{ ARCHIV=m; drawTakes(); return m; }); ARCHIV_LIB.catch(()=>{});
+let ARCH={nach:'neu',art:'alle'}; try{ ARCH={...ARCH,...JSON.parse(localStorage.getItem('lg_archiv'))}; }catch(e){}
+function archSichern(){ try{ localStorage.setItem('lg_archiv',JSON.stringify(ARCH)); }catch(e){} }
+function archLeiste(){ $('libNach').value=ARCH.nach; if(!ARCHIV) return;
+  $('libArt').replaceChildren(...ARCHIV.ARTEN.map(([k,n])=>{ const b=document.createElement('button'); b.textContent=n; b.classList.toggle('sel',ARCH.art===k); b.setAttribute('aria-pressed',ARCH.art===k);
+    b.onclick=()=>{ ARCH.art=k; archSichern(); drawLib(); }; return b; })); }
+$('libNach').onchange=e=>{ ARCH.nach=e.target.value; archSichern(); drawLib(); drawTakes(); };
+// fünf Sterne; antippen setzt, den höchsten nochmal antippen nimmt sie weg; gleicht sich über den Pi ab
+function sterneTeile(art,o,danach){ const g=document.createElement('span'); g.className='sterne'; g.setAttribute('role','group'); g.setAttribute('aria-label','Bewertung');
+  if(!ARCHIV) return g;
+  for(let n=1;n<=5;n++){ const b=document.createElement('button'), text=n===1?'1 Stern':n+' Sterne'; b.textContent=n<=(o.sterne||0)?'★':'☆'; b.title=text; b.setAttribute('aria-label',text);
+    b.onclick=async()=>{ const s=ARCHIV.sterneNeu(o.sterne,n); try{ await libAendern(art,o.id,{sterne:s}); o.sterne=s; }catch(e){ status.textContent=e.message; } danach(); }; g.append(b); }
+  return g; }
 $('setSave').onclick=async()=>{ const name=($('setName').value||'').trim()||('Set '+stamp());
   try{ for(const s of SLOTS) if(s.buf&&!s.fileId) s.fileId=await libSaveBuffer(s.file||s.name,s.buf,s);
     await libPut('sets',captureSet(name)); bibBald(); $('setName').value=''; status.innerHTML=`Set <b></b> gespeichert.`; status.querySelector('b').textContent=name; drawLib(); libInfo(); }
@@ -1427,12 +1448,13 @@ const takeFern=new Map();
 async function takeBlob(t){ if(t.blob) return t.blob; if(!takeFern.has(t.id)){ status.textContent=`Hole „${t.name}“ vom Pi …`; const b=new Blob([await PI.ton('takes',t.id)],{type:t.ext==='m4a'?'audio/mp4':'audio/webm'}); takeFern.set(t.id,{blob:b,url:URL.createObjectURL(b)}); status.textContent=`„${t.name}“ geladen.`; } return takeFern.get(t.id).blob; }
 function drawTakes(){
   const box=$('takes'); if(!box) return; const h={files:new Set(),sets:new Set(),takes:new Set(takes.map(t=>t.id))};
-  const alle=[...takes,...(BIB?BIB.nurPi('takes',h.takes):[])].sort((a,b)=>b.id<a.id?-1:b.id>a.id?1:0);
+  const roh=[...takes,...(BIB?BIB.nurPi('takes',h.takes):[])];
+  const alle=ARCHIV?ARCHIV.ordnen(roh,{nach:ARCH.nach==='sterne'?'sterne':'neu'},t=>+String(t.id).replace(/^take-/,'')||0):roh.sort((a,b)=>b.id<a.id?-1:b.id>a.id?1:0);
   if(!alle.length){ box.innerHTML='<p class="lbl">Noch keine Aufnahme.</p>'; return; }
   box.replaceChildren(...alle.map(t=>{ const z=document.createElement('div'), b=document.createElement('b'), url=t.url||(takeFern.get(t.id)||{}).url; z.className='take'; b.className='rn'; b.textContent=`${t.name} ✎ · ${Math.floor(t.dur/60)}:${String(Math.floor(t.dur%60)).padStart(2,'0')}`;
     b.onclick=async()=>{ const v=askName(t.name); if(!v) return; try{ await libAendern('takes',t.id,{name:v}); t.name=v; }catch(e){ status.textContent=e.message; } drawTakes(); };
     let ton; if(url){ ton=document.createElement('audio'); ton.controls=true; ton.src=url; } else ton=taste('▶ Vom Pi laden',async()=>{ await takeBlob(t); drawTakes(); });
-    z.append(b,ton,taste('Speichern als MP3',async x=>{ const old=x.textContent;
+    z.append(b,ton,sterneTeile('takes',t,drawTakes),taste('Speichern als MP3',async x=>{ const old=x.textContent;
         try{ const mp3=await toMp3(await takeBlob(t),p=>x.textContent=`MP3 … ${p} %`); await saveBlob(t.name+'.mp3',mp3); }
         catch(e){ status.textContent='MP3 ging nicht ('+(e&&e.message||'Fehler')+') – „Original“ speichert die Aufnahme unverändert.'; }
         x.textContent=old; }),
@@ -1771,7 +1793,7 @@ function edPlay(restart){ if(!restart&&ED.src){ edStop(); edDraw(); return; } ed
   });
 })();
 
-const APP_VERSION='1.8.1'; $('appVer').textContent=APP_VERSION;
+const APP_VERSION='1.9.0'; $('appVer').textContent=APP_VERSION;
 // ---------- Akkordfolgen (Tonart A-Moll bzw. C-Dur; Wurzel in Halbtönen über/unter A) ----------
 const PROGS=[
   {n:'Am7 – Dm7',c:[[0,'m7'],[5,'m7']]},

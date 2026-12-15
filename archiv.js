@@ -22,18 +22,18 @@ export function songVon(e) {
   return m ? d.slice(0, m.index) : String(e.name ?? e.file ?? '');
 }
 
-const neueste = (a, b) => (b.created || 0) - (a.created || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const nachArt = (a, b) => FOLGE.indexOf(artVon(a)) - FOLGE.indexOf(artVon(b));
-const REGELN = {
-  neu: neueste,
-  song: (a, b) => vergleich.compare(songVon(a), songVon(b)) || nachArt(a, b) || neueste(a, b),
-  art: (a, b) => nachArt(a, b) || neueste(a, b),
-  sterne: (a, b) => (b.sterne || 0) - (a.sterne || 0) || neueste(a, b),
-};
+const vorZeit = e => e.created || 0;
 
-// Neue Liste: erst nach Art filtern, dann ordnen. Die Eingabe bleibt unverändert.
-export function ordnen(liste, { nach = 'neu', art = 'alle' } = {}) {
-  const regel = REGELN[nach] || neueste;
+// Neue Liste: erst nach Art filtern, dann ordnen. Die Eingabe bleibt unverändert, die Einträge sind dieselben Objekte.
+// `zeit` liefert den Zeitpunkt eines Eintrags (Aufnahmen tragen ihn nur in der Kennung).
+export function ordnen(liste, { nach = 'neu', art = 'alle' } = {}, zeit = vorZeit) {
+  const neueste = (a, b) => zeit(b) - zeit(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const regel = {
+    song: (a, b) => vergleich.compare(songVon(a), songVon(b)) || nachArt(a, b) || neueste(a, b),
+    art: (a, b) => nachArt(a, b) || neueste(a, b),
+    sterne: (a, b) => (b.sterne || 0) - (a.sterne || 0) || neueste(a, b),
+  }[nach] || neueste;
   return liste.filter(e => art === 'alle' || artVon(e) === art).sort(regel);
 }
 

@@ -2,6 +2,12 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.9.0 – 2026-12-15
+
+- **Archiv ordnen**: nach Neueste, Song, Art (Gesang, Drums, Bass …) oder Sternen; die Wahl merkt sich das Gerät
+- **Nach Art filtern**: Knöpfe über den Spuren zeigen nur Gesang, Drums, Bass, Gitarre, Klavier, Rest, Atmo oder eigene Samples
+- **Sterne**: jede Spur, jedes Set und jede Aufnahme lässt sich mit 1–5 Sternen bewerten; mit dem Pi sehen alle Geräte dieselben Sterne
+
 ## 1.8.1 – 2026-12-15
 
 - Vinyl-Rauschen und Leiern laufen nur noch, solange der Beat spielt. Bisher rauschte es nach dem Stoppen und nach jedem Vorhören leise weiter

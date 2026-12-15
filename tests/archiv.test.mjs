@@ -45,3 +45,10 @@ test('Sterne: tippen setzt, nochmal den höchsten tippen nimmt sie weg', () => {
 test('Arten mit den deutschen Namen, „Alle“ zuerst', () => {
   assert.deepEqual(ARTEN.map(a => a[1]), ['Alle', 'Gesang', 'Drums', 'Bass', 'Gitarre', 'Klavier', 'Rest', 'Atmo', 'Eigene']);
 });
+
+test('Aufnahmen ohne „created“: die Zeit kommt aus der Kennung, die Objekte bleiben dieselben', () => {
+  const alt = { id: 'take-1000', name: 'alt' }, neu = { id: 'take-2000', name: 'neu', sterne: 1 }, zeit = t => +t.id.slice(5);
+  const r = ordnen([alt, neu], { nach: 'neu', art: 'alle' }, zeit);
+  assert.deepEqual(r.map(x => x.name), ['neu', 'alt']); assert.equal(r[0], neu);
+  assert.deepEqual(ordnen([neu, alt], { nach: 'sterne', art: 'alle' }, zeit).map(x => x.name), ['neu', 'alt']);
+});
