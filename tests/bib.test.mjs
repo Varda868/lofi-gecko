@@ -198,3 +198,31 @@ test('Umbenennen auf einem Gerät ohne Sterne-Anzeige lässt die Sterne stehen',
   assert.equal(a.daten.files.get('f-1').label, 'Neu'); assert.equal(a.daten.files.get('f-1').sterne, 5);
   assert.equal(pi.alle.get('files/f-1').meta.sterne, 5);
 });
+
+test('gleichzeitig: Sterne auf einem Gerät, Umbenennen auf dem anderen – beides bleibt überall', async () => {
+  const pi = falscherPi(), a = geraet(pi), b = geraet(pi); a.spur('f-1'); b.spur('f-1');
+  await a.bib.abgleich(); await b.bib.abgleich();
+  a.uhr.t = 2000; await a.bib.aendern('files', 'f-1', { sterne: 5 }); await a.bib.abgleich();
+  b.uhr.t = 3000; await b.bib.aendern('files', 'f-1', { label: 'Neu' });   // B hat vorher nicht abgeglichen
+  await b.bib.abgleich(); await a.bib.abgleich(); await b.bib.abgleich();
+  for (const [wer, g] of [['A', a], ['B', b]]) assert.deepEqual([g.daten.files.get('f-1').label, g.daten.files.get('f-1').sterne], ['Neu', 5], wer);
+  assert.deepEqual([pi.alle.get('files/f-1').meta.label, pi.alle.get('files/f-1').meta.sterne], ['Neu', 5]);
+});
+
+test('gleichzeitig: ein Stern-Tipp macht eine Umbenennung auf dem anderen Gerät nicht rückgängig', async () => {
+  const pi = falscherPi(), a = geraet(pi), b = geraet(pi); a.spur('f-1', { label: 'Alt' }); b.spur('f-1', { label: 'Alt' });
+  await a.bib.abgleich(); await b.bib.abgleich();
+  a.uhr.t = 2000; await a.bib.aendern('files', 'f-1', { label: 'Neu' }); await a.bib.abgleich();
+  b.uhr.t = 3000; await b.bib.aendern('files', 'f-1', { sterne: 2 });
+  await b.bib.abgleich(); await a.bib.abgleich(); await b.bib.abgleich();
+  for (const [wer, g] of [['A', a], ['B', b]]) assert.deepEqual([g.daten.files.get('f-1').label, g.daten.files.get('f-1').sterne], ['Neu', 2], wer);
+});
+
+test('gleichzeitig: Gerät ohne eigene Kopie vergibt Sterne mit altem Verzeichnis – die Umbenennung geht nicht verloren', async () => {
+  const pi = falscherPi(), a = geraet(pi), b = geraet(pi); a.spur('f-1'); await a.bib.abgleich(); await b.bib.abgleich();
+  a.uhr.t = 2000; await a.bib.aendern('files', 'f-1', { label: 'Neu' }); await a.bib.abgleich();
+  b.uhr.t = 3000; await b.bib.aendern('files', 'f-1', { sterne: 4 });   // B kennt den neuen Namen noch nicht
+  await a.bib.abgleich(); await b.bib.abgleich();
+  assert.deepEqual([a.daten.files.get('f-1').label, a.daten.files.get('f-1').sterne], ['Neu', 4]);
+  assert.deepEqual([b.bib.eintrag('files', 'f-1').meta.label, b.bib.eintrag('files', 'f-1').meta.sterne], ['Neu', 4]);
+});
