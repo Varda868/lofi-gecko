@@ -252,8 +252,10 @@ def app_bauen(datei):
         stueck = annahme / secrets.token_hex(8)
         try:
             await run_in_threadpool(songs.stueck, s["id"], von, bis, stueck)
-            # „.wav“, damit ein Punkt im Songnamen nicht als Endung gilt: songname()/stemBase schneiden nur sie ab
-            a = lager.anlegen(f"{songname(s['name'])} {zeit_text(von)}–{zeit_text(bis)}.wav", stueck)
+            # „.wav“, damit ein Punkt im Songnamen nicht als Endung gilt: songname()/stemBase schneiden nur sie ab.
+            # Der Songteil wird vorher gekürzt, sonst schneidet name_saeubern (120 Zeichen) Bereich und Endung ab
+            zusatz = f" {zeit_text(von)}–{zeit_text(bis)}.wav"
+            a = lager.anlegen(songname(s["name"])[: 120 - len(zusatz)].rstrip() + zusatz, stueck)
         finally:
             stueck.unlink(missing_ok=True)
         schlange.wecken()

@@ -2044,7 +2044,7 @@ async function songDel(s){ if(!confirm(`„${stemBase(s.name)}“ auf dem Pi lö
 
 // --- Schneiden: der Song bleibt auf dem Pi, hier kommen nur Hülle und kurze Hörproben an (schnitt.js) ---
 const SCHNITT_LIB=import('./schnitt.js'); SCHNITT_LIB.catch(()=>{});
-const CUT={s:null,a:null,m:null,ov:null,det:null,detKey:'',timer:0,drag:null,ovDrag:false,src:null,knopf:null,t0:0,von:0,raf:0,focus:null,lauf:0};
+const CUT={s:null,a:null,m:null,ov:null,det:null,detKey:'',timer:0,drag:null,ovDrag:false,src:null,knopf:null,t0:0,von:0,raf:0,focus:null,lauf:0,hoer:0,trennt:false};
 async function cutOpen(s){ let m, p; try{ m=await SCHNITT_LIB; p=await PI.ping(); }catch(e){ sepSay('Schneiden geht gerade nicht: '+e.message); return; }
   cutHoeren(null); Object.assign(CUT,{s,m,a:m.ansicht(s.dauer,(p.max_minuten||15)*60),ov:null,det:null,detKey:'',focus:null,drag:null,lauf:CUT.lauf+1});
   $('cutTitle').textContent='✂ '+stemBase(s.name)+' · '+m.mmss(s.dauer); $('cutInfo').textContent=''; $('cut').hidden=false;
@@ -2069,23 +2069,23 @@ function cutDraw(){ const a=CUT.a; if(!a) return; const D=a.dauer, f=devicePixel
   if(CUT.src){ x.fillStyle='#ffd166'; x.fillRect(X(CUT.von+ctx.currentTime-CUT.t0),0,2*f,H); }
   const zt=t=>CUT.m.mmss(t)+','+Math.floor(t*10)%10, grund=a.pruefen();
   $('cutTimes').textContent=`A ${zt(a.A)} · B ${zt(a.B)} · Stück ${zt(a.B-a.A)}`;
-  $('cutGo').disabled=!!grund; $('cutWhy').textContent=grund||''; $('cutAll').hidden=D>a.maxStueck; }
-// Hörprobe vom Pi; derselbe Knopf nochmal hält an
-async function cutHoeren(wo){ const war=CUT.knopf; if(CUT.src){ const q=CUT.src; CUT.src=null; try{ q.stop(); }catch(e){} } cancelAnimationFrame(CUT.raf); $('cutHA').textContent='▶ ab A'; $('cutHB').textContent='▶ bis B'; CUT.knopf=null;
+  $('cutGo').disabled=!!grund||CUT.trennt; $('cutAll').disabled=CUT.trennt; $('cutWhy').textContent=grund||''; $('cutAll').hidden=D>a.maxStueck; }
+// Hörprobe vom Pi; derselbe Knopf nochmal hält an. Nur der letzte Aufruf darf spielen, auch wenn ältere Antworten später ankommen
+async function cutHoeren(wo){ const war=CUT.knopf, nr=++CUT.hoer; if(CUT.src){ const q=CUT.src; CUT.src=null; try{ q.stop(); }catch(e){} } cancelAnimationFrame(CUT.raf); $('cutHA').textContent='▶ ab A'; $('cutHB').textContent='▶ bis B'; CUT.knopf=null;
   if(!wo||war===wo||!CUT.a){ cutDraw(); return; }
   const a=CUT.a, s=CUT.s, von=wo==='A'?a.A:Math.max(0,a.B-5), dauer=wo==='A'?30:Math.max(0.1,a.B-von), lauf=CUT.lauf, b=$(wo==='A'?'cutHA':'cutHB');
   CUT.knopf=wo; b.textContent='… lädt';
-  try{ const w=await PI.songTon(s.id,von,dauer); if(lauf!==CUT.lauf||CUT.knopf!==wo) return;
+  try{ const w=await PI.songTon(s.id,von,dauer); if(lauf!==CUT.lauf||nr!==CUT.hoer) return;
     if(!ctx) initAudio(); ctx.resume&&ctx.resume();
     const buf=ctx.createBuffer(1,w.daten.length,w.rate), d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=w.daten[i]/32768;
     const q=ctx.createBufferSource(); q.buffer=buf; q.connect(ctx.destination); CUT.t0=ctx.currentTime+0.02; CUT.von=von; q.start(CUT.t0); CUT.src=q; b.textContent='■ Stopp';
     q.onended=()=>{ if(CUT.src===q) cutHoeren(null); };
     const loop=()=>{ cutDraw(); CUT.raf=requestAnimationFrame(loop); }; CUT.raf=requestAnimationFrame(loop); }
-  catch(e){ if(CUT.knopf===wo){ CUT.knopf=null; b.textContent=wo==='A'?'▶ ab A':'▶ bis B'; $('cutInfo').textContent='Hörprobe ging nicht: '+e.message; } } }
-async function cutTrennen(von,bis){ const s=CUT.s; $('cutGo').disabled=$('cutAll').disabled=true; $('cutInfo').textContent='Schneide auf dem Pi …';
+  catch(e){ if(nr===CUT.hoer){ CUT.knopf=null; b.textContent=wo==='A'?'▶ ab A':'▶ bis B'; $('cutInfo').textContent='Hörprobe ging nicht: '+e.message; } } }
+async function cutTrennen(von,bis){ if(CUT.trennt) return; const s=CUT.s; CUT.trennt=true; cutDraw(); $('cutInfo').textContent='Schneide auf dem Pi …';
   try{ const j=await PI.teilTrennen(s.id,von,bis); $('cutInfo').textContent=`„${stemBase(j.name)}“ wird auf dem Pi getrennt. Du kannst gleich das nächste Stück wählen.`; sepSay(`„${stemBase(j.name)}“ wird auf dem Pi getrennt.`); piShown=''; piPoll(); }
   catch(e){ $('cutInfo').textContent='Trennen ging nicht: '+e.message; }
-  finally{ $('cutAll').disabled=false; cutDraw(); } }
+  finally{ CUT.trennt=false; cutDraw(); } }
 (function(){
   const w=$('cutWave'), ov=$('cutOv'), at=(c,e)=>{ const r=c.getBoundingClientRect(); return (e.clientX-r.left)/r.width; };
   w.addEventListener('pointerdown',e=>{ const a=CUT.a; if(!a) return; w.setPointerCapture(e.pointerId); const t=a.zuT(at(w,e),1);

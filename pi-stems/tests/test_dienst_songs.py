@@ -65,6 +65,19 @@ def test_punkte_im_songnamen_bleiben_im_spurnamen(c, song):  # noqa: F811
     assert "Mr. Bean Folge 3 0:01–0:03_vocals" in {e["meta"]["file"] for e in c.get("/bib").json()["eintraege"]}
 
 
+def test_lange_songnamen_behalten_bereich_und_endung(c, song):  # noqa: F811
+    """Befund I1: der Name wurde erst zusammengesetzt und dann auf 120 Zeichen gekürzt."""
+    lang = ("ลาก่อนดอนอีดำ - ศิลปิน ft. TEST Gast [dQw4w9WgXcQ] " * 3)[:116] + ".mp3"
+    s = neuer_song(c, song, lang)
+    namen = [c.post(f"/songs/{s['id']}/teile", json=t).json()["name"] for t in ({"von": 1, "bis": 3}, {"von": 5, "bis": 7})]
+    assert all(len(n) <= 120 for n in namen), namen
+    assert namen[0].endswith(" 0:01–0:03.wav") and namen[1].endswith(" 0:05–0:07.wav"), namen
+    assert namen[0].startswith("ลาก่อนดอนอีดำ - ศิลปิน ft. TEST Gast")
+    assert warten(c, c.get("/jobs").json()["jobs"][0]["id"], "fertig", "fehler")["status"] == "fertig"
+    spuren = {e["meta"]["file"] for e in c.get("/bib").json()["eintraege"]}
+    assert any(n.endswith(" 0:01–0:03_vocals") or n.endswith(" 0:05–0:07_vocals") for n in spuren), spuren
+
+
 def test_stueck_grenzen(datei, song, tmp_path):  # noqa: F811
     anpassen(datei, max_minuten=0.25)   # 15 s
     with TestClient(app_bauen(datei), headers={"X-Lofi-Key": "geheim"}) as c:  # noqa: F811
