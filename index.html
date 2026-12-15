@@ -1376,7 +1376,7 @@ async function drawLib(){
     const alleFiles=await alle('files'), files=A?A.ordnen(alleFiles,ARCH):alleFiles.sort((a,b)=>b.created-a.created);
     const dt=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
     const zeile=(art,o,info,tasten,nachNamen)=>{ const z=document.createElement('div'), b=document.createElement('b'), i=document.createElement('span'); z.className='lrow'; b.className='rn'; b.textContent=libName(art,o)+' ✎'; b.title=o.file||''; i.className='lbl'; i.textContent=info;
-      b.onclick=async()=>{ const v=askName(libName(art,o)); if(!v) return; try{ await libAendern(art,o.id,nachNamen(v)); }catch(e){ status.textContent=e.message; } drawLib(); }; z.append(b,i,sterneTeile(art,o,drawLib),...tasten,...ortTeile(art,o,h)); return z; };
+      b.onclick=async()=>{ const v=askName(libName(art,o)); if(!v) return; try{ await libAendern(art,o.id,nachNamen(v)); }catch(e){ status.textContent=e.message; } drawLib(); }; z.append(b,i,sterneTeile(art,o),...tasten,...ortTeile(art,o,h)); return z; };
     const leer=text=>{ const p=document.createElement('p'); p.className='lbl'; p.textContent=text; return p; };
     $('libSets').replaceChildren(...sets.length?sets.map(s=>zeile('sets',s,dt(s.created),[taste('Laden',async()=>{ await applySet(s); showTab('play'); })],v=>({name:v}))):[leer('Noch kein Set gespeichert.')]);
     $('libFiles').replaceChildren(...files.length?files.map(f=>zeile('files',f,`${mmss(f.dur)} · ${f.bpm?f.bpm+' BPM · ':''}${Math.round(f.size/1048576)} MB`,[taste('▶',b=>libHear(f.id,b),'Probehören'),
@@ -1393,11 +1393,12 @@ function archLeiste(){ $('libNach').value=ARCH.nach; if(!ARCHIV) return;
   $('libArt').replaceChildren(...ARCHIV.ARTEN.map(([k,n])=>{ const b=document.createElement('button'); b.textContent=n; b.classList.toggle('sel',ARCH.art===k); b.setAttribute('aria-pressed',ARCH.art===k);
     b.onclick=()=>{ ARCH.art=k; archSichern(); drawLib(); }; return b; })); }
 $('libNach').onchange=e=>{ ARCH.nach=e.target.value; archSichern(); drawLib(); drawTakes(); };
-// fünf Sterne; antippen setzt, den höchsten nochmal antippen nimmt sie weg; gleicht sich über den Pi ab
-function sterneTeile(art,o,danach){ const g=document.createElement('span'); g.className='sterne'; g.setAttribute('role','group'); g.setAttribute('aria-label','Bewertung');
+// fünf Sterne; antippen setzt, den höchsten nochmal antippen nimmt sie weg; gleicht sich über den Pi ab.
+// Die Zeile wird nur umgeschaltet, nicht neu gezeichnet: eine laufende Wiedergabe spielt weiter, die Zeile springt nicht weg
+function sterneTeile(art,o){ const g=document.createElement('span'); g.className='sterne'; g.setAttribute('role','group'); g.setAttribute('aria-label','Bewertung');
   if(!ARCHIV) return g;
   for(let n=1;n<=5;n++){ const b=document.createElement('button'), text=n===1?'1 Stern':n+' Sterne'; b.textContent=n<=(o.sterne||0)?'★':'☆'; b.title=text; b.setAttribute('aria-label',text);
-    b.onclick=async()=>{ const s=ARCHIV.sterneNeu(o.sterne,n); try{ await libAendern(art,o.id,{sterne:s}); o.sterne=s; }catch(e){ status.textContent=e.message; } danach(); }; g.append(b); }
+    b.onclick=async()=>{ const s=ARCHIV.sterneNeu(o.sterne,n); try{ await libAendern(art,o.id,{sterne:s}); o.sterne=s; }catch(e){ status.textContent=e.message; } [...g.children].forEach((x,i)=>x.textContent=i<(o.sterne||0)?'★':'☆'); }; g.append(b); }
   return g; }
 $('setSave').onclick=async()=>{ const name=($('setName').value||'').trim()||('Set '+stamp());
   try{ for(const s of SLOTS) if(s.buf&&!s.fileId) s.fileId=await libSaveBuffer(s.file||s.name,s.buf,s);
@@ -1454,7 +1455,7 @@ function drawTakes(){
   box.replaceChildren(...alle.map(t=>{ const z=document.createElement('div'), b=document.createElement('b'), url=t.url||(takeFern.get(t.id)||{}).url; z.className='take'; b.className='rn'; b.textContent=`${t.name} ✎ · ${Math.floor(t.dur/60)}:${String(Math.floor(t.dur%60)).padStart(2,'0')}`;
     b.onclick=async()=>{ const v=askName(t.name); if(!v) return; try{ await libAendern('takes',t.id,{name:v}); t.name=v; }catch(e){ status.textContent=e.message; } drawTakes(); };
     let ton; if(url){ ton=document.createElement('audio'); ton.controls=true; ton.src=url; } else ton=taste('▶ Vom Pi laden',async()=>{ await takeBlob(t); drawTakes(); });
-    z.append(b,ton,sterneTeile('takes',t,drawTakes),taste('Speichern als MP3',async x=>{ const old=x.textContent;
+    z.append(b,ton,sterneTeile('takes',t),taste('Speichern als MP3',async x=>{ const old=x.textContent;
         try{ const mp3=await toMp3(await takeBlob(t),p=>x.textContent=`MP3 … ${p} %`); await saveBlob(t.name+'.mp3',mp3); }
         catch(e){ status.textContent='MP3 ging nicht ('+(e&&e.message||'Fehler')+') – „Original“ speichert die Aufnahme unverändert.'; }
         x.textContent=old; }),
@@ -1474,7 +1475,7 @@ const bibSay=x=>{ $('bibInfo').textContent=x; };
 async function bibInit(){ const conf=JSON.stringify(piConf); if(BIB&&PI&&conf===bibConf) return bibBald(300); BIB=null; bibConf=conf; bibSay(''); const p=PI;
   if(p) try{ const b=(await BIB_LIB).bibliothek({pi:p,lokal:LOKAL,merk:MERK,darf:()=>!playing&&!rec,melden:n=>bibSay(`Schicke „${n}“ …`)}); await b.laden(); if(p===PI) BIB=b; }catch(e){}
   $('bibBar').hidden=!BIB; await bibZeigen(); bibBald(300); }
-async function bibZeigen(){ const r=new Map((await libAll('takes').catch(()=>[])).map(t=>[t.id,t.name])); takes.forEach(t=>{ t.name=r.get(t.id)||t.name; }); await atmoList();
+async function bibZeigen(){ const r=new Map((await libAll('takes').catch(()=>[])).map(t=>[t.id,t])); takes.forEach(t=>{ const d=r.get(t.id); if(d){ t.name=d.name||t.name; t.sterne=d.sterne; t.zeiten=d.zeiten; t.geaendert=d.geaendert; } }); await atmoList();
   if(curTab==='lib'){ await drawLib(); if(![...$('takes').querySelectorAll('audio')].some(a=>!a.paused)) drawTakes(); } }
 // Von allein nur, wenn der Browser den Zugriff schon erlaubt hat; Ton wird nie hochgeladen, während Musik läuft
 async function bibLauf(vonHand){ clearTimeout(bibTimer); bibTimer=0; const b=BIB; if(!b||!PI||vonHand!==true&&(document.hidden||!(await PI.erlaubt()))) return; let wieder=60000; bibSay('Gleiche ab …');
