@@ -1,5 +1,6 @@
-"""HTTP-Dienst: Lieder annehmen, Fortschritt zeigen, fertige Spuren ausliefern."""
+"""HTTP-Dienst: Lieder annehmen, Fortschritt zeigen, fertige Spuren ausliefern, Bibliothek abgleichen."""
 import contextlib
+import json
 import logging
 import secrets
 import shutil
@@ -14,6 +15,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from . import SPUREN, VERSION
+from .bibliothek import MAX_META, Bibliothek, Voll
 from .einstellungen import laden
 from .geraet import temperatur
 from .lager import Lager, Unbekannt
@@ -52,8 +54,8 @@ class Schranke:
 
         if scope["method"] == "OPTIONS":
             antwort = Response(status_code=204, headers={
-                "Access-Control-Allow-Methods": "GET, POST, DELETE",
-                "Access-Control-Allow-Headers": "X-Lofi-Key, X-Lofi-Name, Content-Type",
+                "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
+                "Access-Control-Allow-Headers": "X-Lofi-Key, X-Lofi-Name, Content-Type, Range",
                 "Access-Control-Max-Age": "600"})
             # Von Chrome inzwischen durch eine Abfrage beim Nutzer ersetzt, schadet aber nicht.
             if kopf.get("access-control-request-private-network") == "true":
@@ -72,7 +74,7 @@ def _fehler(code, text):
 
 def _sicht(a):
     return {**{f: a.get(f) for f in FELDER},
-            "spuren": [{"name": s["name"], "empty": s["empty"]} for s in a["spuren"]]}
+            "spuren": [{"name": s["name"], "empty": s["empty"], "bib": s.get("bib")} for s in a["spuren"]]}
 
 
 def app_bauen(datei):
@@ -83,7 +85,8 @@ def app_bauen(datei):
     for rest in annahme.iterdir():  # halbe Uploads von vor einem Neustart
         rest.unlink()
     lager = Lager(daten, neustart=True)
-    schlange = Warteschlange(lager, einst, datei)
+    bibliothek = Bibliothek(daten, einst.bibliothek_gb * GB)
+    schlange = Warteschlange(lager, einst, datei, bibliothek)
 
     def frei():
         return shutil.disk_usage(daten).free
@@ -96,31 +99,39 @@ def app_bauen(datei):
             "temperatur": None if t is None else round(t, 1),
             "frei_gb": round(frei() / GB, 1), "belegt_gb": round(lager.belegt() / GB, 2),
             "speicher_gb": einst.speicher_gb, "max_mb": einst.max_mb, "max_minuten": einst.max_minuten,
-            "aufraeumen_tage": einst.aufraeumen_tage})
+            "aufraeumen_tage": einst.aufraeumen_tage,
+            "bibliothek": {"eintraege": sum(not e["geloescht"] for e in bibliothek.seit(0)[1]),
+                           "belegt_gb": round(bibliothek.belegt() / GB, 2), "grenze_gb": einst.bibliothek_gb}})
 
-    async def auflisten(request):
-        return JSONResponse({"jobs": [_sicht(a) for a in lager.alle()]})
-
-    async def annehmen(request):
-        grenze = int(einst.max_mb * 1e6)
+    @contextlib.asynccontextmanager
+    async def empfangen(request, grenze):
+        """Anfrage in eine Datei schreiben. Wer sie behalten will, verschiebt sie; sonst verschwindet sie wieder."""
+        zu_gross = f"Datei ist größer als {grenze / 1e6:g} MB"
         angesagt = request.headers.get("content-length", "")
         if angesagt.isdigit() and int(angesagt) > grenze:
-            raise HTTPException(413, f"Datei ist größer als {einst.max_mb:g} MB")
-        if lager.belegt() >= einst.speicher_gb * GB or frei() < einst.reserve_gb * GB:
-            raise HTTPException(507, "Speicher auf dem Pi ist voll, bitte alte Aufträge löschen")
+            raise HTTPException(413, zu_gross)
         ablage, groesse = annahme / secrets.token_hex(8), 0
         try:
             with open(ablage, "wb") as f:
                 async for stueck in request.stream():
                     groesse += len(stueck)
                     if groesse > grenze:
-                        raise HTTPException(413, f"Datei ist größer als {einst.max_mb:g} MB")
+                        raise HTTPException(413, zu_gross)
                     f.write(stueck)
             if not groesse:
                 raise HTTPException(400, "Die Datei ist leer")
-            a = lager.anlegen(unquote(request.headers.get("x-lofi-name", "")), ablage)
+            yield ablage
         finally:
             ablage.unlink(missing_ok=True)
+
+    async def auflisten(request):
+        return JSONResponse({"jobs": [_sicht(a) for a in lager.alle()]})
+
+    async def annehmen(request):
+        if lager.belegt() >= einst.speicher_gb * GB or frei() < einst.reserve_gb * GB:
+            raise HTTPException(507, "Speicher auf dem Pi ist voll, bitte alte Aufträge löschen")
+        async with empfangen(request, int(einst.max_mb * 1e6)) as ablage:
+            a = lager.anlegen(unquote(request.headers.get("x-lofi-name", "")), ablage)
         schlange.wecken()
         return JSONResponse(_sicht(a), status_code=201)
 
@@ -145,6 +156,50 @@ def app_bauen(datei):
         log.info("Auftrag %s auf Wunsch gelöscht", kennung)
         return JSONResponse({"geloescht": kennung})
 
+    # ---------- Bibliothek ----------
+
+    async def bib_liste(request):
+        seit = request.query_params.get("seit", "0")
+        if not seit.isascii() or not seit.isdigit() or len(seit) > 15:
+            raise HTTPException(400, "seit muss eine Zahl sein")
+        rev, eintraege = bibliothek.seit(int(seit))
+        alles = not int(seit) or int(seit) > rev or request.query_params.get("bib") != bibliothek.kennung
+        if alles:
+            rev, eintraege = bibliothek.seit(0)
+        return JSONResponse({"bib": bibliothek.kennung, "rev": rev, "alles": alles, "eintraege": eintraege})
+
+    def stelle(request):
+        return request.path_params["art"], request.path_params["kennung"]
+
+    async def bib_sichern(request):
+        async with empfangen(request, MAX_META + 100_000) as ablage:
+            try:
+                roh = json.loads(ablage.read_text(encoding="utf-8"))
+                e = bibliothek.sichern(*stelle(request), roh["geaendert"], roh["meta"])
+            except (ValueError, KeyError, TypeError) as fehler:
+                if isinstance(fehler, Unbekannt):
+                    raise
+                raise HTTPException(400, "Angaben fehlen oder sind nicht lesbar")
+        return JSONResponse(e)
+
+    async def bib_ton_annehmen(request):
+        bibliothek.holen(*stelle(request))
+        if frei() < einst.reserve_gb * GB:
+            raise HTTPException(507, "Speicher auf dem Pi ist voll")
+        async with empfangen(request, int(einst.max_mb * 1e6)) as ablage:
+            return JSONResponse(bibliothek.ton_ablegen(*stelle(request), ablage))
+
+    async def bib_ton(request):
+        return FileResponse(bibliothek.ton(*stelle(request)), media_type="application/octet-stream")
+
+    async def bib_loeschen(request):
+        e = bibliothek.loeschen(*stelle(request))
+        log.info("Bibliothek: %s/%s auf Wunsch gelöscht", e["art"], e["id"])
+        return JSONResponse(e)
+
+    async def voll(request, e):
+        return _fehler(507, str(e))
+
     async def unbekannt(request, e):
         return _fehler(404, "Das gibt es hier nicht")
 
@@ -157,9 +212,13 @@ def app_bauen(datei):
         yield
         await run_in_threadpool(schlange.beenden)
 
-    app = Starlette(lifespan=laufzeit, exception_handlers={Unbekannt: unbekannt, HTTPException: http_fehler}, routes=[
+    app = Starlette(lifespan=laufzeit, exception_handlers={Unbekannt: unbekannt, Voll: voll, HTTPException: http_fehler}, routes=[
         Route("/ping", ping), Route("/jobs", auflisten), Route("/jobs", annehmen, methods=["POST"]),
         Route("/jobs/{kennung}", zeigen), Route("/jobs/{kennung}", loeschen, methods=["DELETE"]),
-        Route("/jobs/{kennung}/stems/{name}", spur)])
+        Route("/jobs/{kennung}/stems/{name}", spur),
+        Route("/bib", bib_liste),
+        Route("/bib/{art}/{kennung}", bib_sichern, methods=["PUT"]),
+        Route("/bib/{art}/{kennung}", bib_loeschen, methods=["DELETE"]),
+        Route("/bib/{art}/{kennung}/ton", bib_ton), Route("/bib/{art}/{kennung}/ton", bib_ton_annehmen, methods=["PUT"])])
     app.add_middleware(Schranke, pruefer=Pruefer(einst.key_hash), herkunft=einst.herkunft)
     return app

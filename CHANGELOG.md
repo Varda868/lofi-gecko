@@ -2,6 +2,15 @@
 
 Versionen nach dem Schema MAJOR.MINOR.PATCH. Die Versionsnummer steht in der App unter Setup → Hilfe.
 
+## 1.8.0 – 2026-12-15
+
+- **Gemeinsame Bibliothek auf dem Pi**: Spuren, Sets, Aufnahmen und eigene Namen liegen gesammelt auf dem Raspberry Pi, alle Geräte zeigen dieselbe Liste. Abgleich im Heimnetz von allein, unterwegs arbeitest du normal weiter
+- Das Handy bleibt schlank: Ton kommt erst beim Laden vom Pi. **Auf diesem Gerät behalten** holt ihn dauerhaft, bei einem Set mit allen Spuren
+- Archiv zeigt bei jedem Eintrag, wo er liegt; über **⋯** getrennt: **Von diesem Gerät entfernen** und **Auf dem Pi löschen** (mit Rückfrage, Kopien auf anderen Geräten bleiben)
+- Fertig getrennte Songs legt der Pi selbst in die Bibliothek, **In die Slots laden** holt sie direkt
+- Pi-Dienst 1.1.0: neue Ablage mit eigener Obergrenze (`bibliothek_gb`, Vorgabe 10 GB)
+- Set laden: Fehlt eine Spur, steht das jetzt da, statt dass die alte Spur im Slot bleibt
+
 ## 1.7.0 – 2026-12-14
 
 - **Spurtrennung auf dem Raspberry Pi**: kleiner Dienst fürs Heimnetz (`pi-stems/`), der Songs mit HTDemucs 6s in Gesang, Drums, Bass, Gitarre, Klavier und Rest trennt. Warteschlange, Fortschritt mit Restzeit, Passwortschutz

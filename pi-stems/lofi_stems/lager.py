@@ -23,6 +23,11 @@ def name_saeubern(roh):
     return name[:120] or "Song"
 
 
+def songname(name):
+    """Ohne Endung, genau wie stemBase in index.html."""
+    return re.sub(r"\.[^.]+\Z", "", name)
+
+
 class Lager:
     def __init__(self, daten, neustart=False):
         self._wurzel = Path(daten) / "auftraege"

@@ -9,15 +9,15 @@ import threading
 import time
 from pathlib import Path
 
-from .lager import Unbekannt
+from .lager import Unbekannt, songname
 
 log = logging.getLogger("lofi_stems")
 
 
 class Warteschlange(threading.Thread):
-    def __init__(self, lager, einst, datei):
+    def __init__(self, lager, einst, datei, bibliothek):
         super().__init__(name="warteschlange", daemon=True)
-        self._lager, self._einst, self._datei = lager, einst, str(datei)
+        self._lager, self._einst, self._datei, self._bibliothek = lager, einst, str(datei), bibliothek
         self._schloss = threading.Lock()
         self._wecker = threading.Event()
         self._ende = False
@@ -28,6 +28,12 @@ class Warteschlange(threading.Thread):
 
     def run(self):
         geraeumt = 0.0
+        for a in self._lager.alle():  # fertig geworden, bevor es die Bibliothek gab
+            if a["status"] == "fertig" and any("bib" not in s for s in a["spuren"]) and not self._ende:
+                try:
+                    self._lager.aendern(a["id"], spuren=self._uebernehmen(a["id"], a["spuren"]))
+                except Unbekannt:
+                    pass  # gerade gelöscht
         while not self._ende:
             if time.monotonic() - geraeumt > 3600 or not geraeumt:
                 geraeumt = time.monotonic()
@@ -83,12 +89,28 @@ class Warteschlange(threading.Thread):
             fehler = f"Trennung wurde abgebrochen (Code {code})"
         self._abschliessen(kennung, ergebnis, fehler)
 
+    def _uebernehmen(self, kennung, spuren):
+        """Spuren mit Ton in die Bibliothek legen; geht das nicht, bleibt der Auftrag trotzdem brauchbar."""
+        a, fertig = self._lager.holen(kennung), []
+        for s in spuren:
+            bib = None
+            if not s["empty"]:
+                try:
+                    wav = self._lager.ordner(kennung) / f"{s['name']}.app.wav"
+                    bib = self._bibliothek.spur_uebernehmen(songname(a["name"]), s["name"], wav)["id"]
+                except Unbekannt:
+                    raise
+                except Exception as e:
+                    log.warning("Auftrag %s, Spur %s nicht in der Bibliothek: %s", kennung, s["name"], e)
+            fertig.append({**s, "bib": bib})
+        return fertig
+
     def _abschliessen(self, kennung, ergebnis, fehler):
         felder = dict(restzeit=None, hinweis=None, beendet=time.time())
         try:
             if ergebnis:
                 self._lager.aendern(kennung, status="fertig", fortschritt=100, dauer=ergebnis["dauer"],
-                                    spuren=ergebnis["spuren"], gain=ergebnis["gain"], **felder)
+                                    spuren=self._uebernehmen(kennung, ergebnis["spuren"]), gain=ergebnis["gain"], **felder)
             else:
                 self._lager.aendern(kennung, status="fehler", fehler=fehler, **felder)
             log.info("Auftrag %s: %s", kennung, "fertig" if ergebnis else fehler)

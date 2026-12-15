@@ -205,7 +205,7 @@ def test_zu_grosser_upload_hinterlaesst_nichts(datei, tmp_path):
         assert c.post("/jobs", content=b"x" * 20000).status_code == 413
         assert c.post("/jobs", content=stueckweise()).status_code == 413
         assert c.get("/jobs").json()["jobs"] == []
-    assert [f for f in (tmp_path / "daten").rglob("*") if f.is_file()] == []
+    assert [f for f in (tmp_path / "daten").rglob("*") if f.is_file() and f.name != "kennung"] == []
 
 
 def test_volles_lager_nimmt_nichts_mehr_an(datei, song):

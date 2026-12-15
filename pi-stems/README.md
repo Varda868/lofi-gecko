@@ -1,7 +1,8 @@
-# Spurtrenner für Lofi Gecko (Raspberry Pi)
+# Spurtrenner und Bibliothek für Lofi Gecko (Raspberry Pi)
 
 Kleiner Dienst fürs Heimnetz: nimmt einen Song an, trennt ihn in sechs Spuren
 (Gesang, Drums, Bass, Gitarre, Klavier, Rest) und stellt sie der App bereit.
+Dazu hält er eine gemeinsame Bibliothek, über die PC und Handy ihr Archiv abgleichen.
 
 Gemessen auf einem Raspberry Pi 400 (4 GB, 64-Bit) mit 3 Threads: 32,6 s je Abschnitt von 7,8 s,
 19½ min für einen Song von 3:22 min, höchstens 1,6 GB RAM und 56 °C.
@@ -38,6 +39,16 @@ und spricht http. Er ist fürs Heimnetz gedacht und gehört nicht per Portfreiga
 
 ONNX Runtime schickt ab Werk Nutzungsdaten an Microsoft. Der Dienst schaltet das ab (`ORT_DISABLE_TELEMETRY=1`).
 
+## Aktualisieren
+
+Bibliothek, Aufträge und Einstellungen bleiben dabei erhalten. Ein laufender Auftrag beginnt nach dem Neustart von vorn.
+
+```bash
+sudo cp -r /opt/lofi-stems/lofi_stems /opt/lofi-stems/alt-$(date +%F)   # falls du zurück willst
+sudo cp -r lofi_stems /opt/lofi-stems/
+sudo systemctl restart lofi-stems
+```
+
 ## Einstellungen
 
 | Name | Bedeutung |
@@ -46,6 +57,7 @@ ONNX Runtime schickt ab Werk Nutzungsdaten an Microsoft. Der Dienst schaltet das
 | `max_temp` | ab dieser Temperatur Pause zwischen den Abschnitten (°C) |
 | `max_mb`, `max_minuten` | Grenzen je Song |
 | `speicher_gb`, `reserve_gb` | Obergrenze für alle Aufträge; so viel bleibt auf der Karte immer frei |
+| `bibliothek_gb` | Obergrenze für die Bibliothek, kommt zu `speicher_gb` dazu |
 | `aufraeumen_tage` | fertige Aufträge nach so vielen Tagen löschen; `0` = nie |
 
 ## Schnittstelle
@@ -63,6 +75,22 @@ Im Browser ist nur die in `herkunft` eingetragene Seite zugelassen.
 | `DELETE /jobs/{id}` | löscht den Auftrag mit allen Dateien, stoppt ihn vorher, falls er läuft |
 
 Namen der Spuren: `drums`, `bass`, `other`, `vocals`, `guitar`, `piano`. Fast leere tragen `empty: true`.
+`bib` ist die Kennung der Spur in der Bibliothek, `null` heißt: liegt dort nicht.
+
+### Bibliothek
+
+`{art}` ist `files` (Spuren), `sets` oder `takes` (Aufnahmen).
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /bib?seit={rev}&bib={kennung}` | alles, was seit dem Stand `rev` neu ist; kennt der Pi den Stand nicht, kommt alles (`alles: true`) |
+| `PUT /bib/{art}/{id}` | JSON `{geaendert, meta}`; gilt nur, wenn `geaendert` (ms) neuer ist. Antwort ist der gültige Stand |
+| `PUT /bib/{art}/{id}/ton` | Ton als Body: Spuren als PCM (mono, 24 kHz, 16 Bit), Aufnahmen als Datei |
+| `GET /bib/{art}/{id}/ton` | Ton, mit `Range` auch ein Ausschnitt |
+| `DELETE /bib/{art}/{id}` | löscht den Ton; ein Merkzettel bleibt, damit kein Gerät den Eintrag zurückbringt |
+
+Alles liegt lesbar unter `daten/bibliothek`: je Eintrag eine `.json` und der Ton als `.ton`. Das ist keine
+Datensicherung. Wer eine möchte, kopiert diesen Ordner regelmäßig an einen anderen Ort.
 
 ## Tests
 

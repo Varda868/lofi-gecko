@@ -22,6 +22,7 @@ class Einstellungen:
     max_mb: float = 150          # je Upload
     max_minuten: float = 15      # je Song
     speicher_gb: float = 10      # alle Aufträge zusammen
+    bibliothek_gb: float = 10    # gemeinsame Bibliothek, kommt dazu
     reserve_gb: float = 5        # so viel bleibt auf der Karte immer frei
     aufraeumen_tage: float = 0   # 0 = nie automatisch löschen
 

@@ -8,6 +8,7 @@
   "max_mb": 150,
   "max_minuten": 15,
   "speicher_gb": 10,
+  "bibliothek_gb": 10,
   "reserve_gb": 5,
   "aufraeumen_tage": 0
 }

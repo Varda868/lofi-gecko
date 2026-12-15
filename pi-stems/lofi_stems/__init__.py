@@ -5,5 +5,5 @@ import os
 # abschalten, bevor es geladen wird; der Aufruf disable_telemetry_events() reicht nicht.
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SPUREN = ("drums", "bass", "other", "vocals", "guitar", "piano")  # Reihenfolge des Modells

@@ -14,6 +14,7 @@
 - Vocal-Chops als Phrasen (½–2 Takte), tiefer stimmbar, mit Muster-Loop
 - Song-Modus (Performance aufnehmen und abspielen), Audio-Aufnahme
 - Archiv: geladene Spuren, Sets (kompletter Zustand) und Aufnahmen bleiben dauerhaft im Gerät (IndexedDB)
+- Gemeinsame Bibliothek: mit einem Raspberry Pi im Heimnetz sehen PC und Handy dasselbe Archiv, Ton wird erst bei Bedarf geholt
 
 Alle Klänge sind synthetisch erzeugt (Web Audio API), es sind keine fremden Samples enthalten. Geladene Dateien bleiben im eigenen Browser und, falls eingerichtet, auf dem eigenen Pi.
 

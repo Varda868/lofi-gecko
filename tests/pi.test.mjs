@@ -107,3 +107,43 @@ test('Kennung und Spurname werden für die Adresse kodiert', async () => {
   assert.equal(rufe[0].url, 'http://192.168.178.20:8600/jobs/a%2Fb/stems/vocals?fmt=app');
   assert.equal(rufe[1].url, 'http://192.168.178.20:8600/jobs/a1'); assert.equal(rufe[1].method, 'DELETE');
 });
+
+// ---------- Bibliothek ----------
+const BIB = { ...FREI, bibliothek: { belegt_gb: 1, grenze_gb: 10 } }, PI = 'http://192.168.178.20:8600';
+
+test('Verzeichnis: fragt nur nach Neuem', async () => {
+  erlaubt('granted'); const rufe = netz([{ body: { rev: 8 } }]);
+  assert.deepEqual(await verbindung('192.168.178.20', 'x').bibliothek(7, 'ab c'), { rev: 8 }); assert.equal(rufe[0].url, PI + '/bib?seit=7&bib=ab%20c');
+});
+
+test('Dienst ohne Bibliothek: verständlicher Hinweis statt „gibt es nicht“', async () => {
+  erlaubt('granted'); netz([{ status: 404, body: { fehler: 'Das gibt es hier nicht' } }]);
+  await assert.rejects(verbindung('192.168.178.20', 'x').bibliothek(0, ''), e => /noch keine Bibliothek/.test(e.message) && e.alt === true);
+});
+
+test('Eintragen, Ton schicken, löschen', async () => {
+  erlaubt('granted'); const rufe = netz([{ body: { rev: 1 } }, { body: BIB }, { body: { ton: 4 } }, { body: { geloescht: true } }]);
+  const pi = verbindung('192.168.178.20', 'x'), ton = new ArrayBuffer(4);
+  await pi.eintragen('files', 'f-1', 5, { name: 'ลาก่อน' }); await pi.tonSenden('files', 'f-1', ton); await pi.bibLoeschen('files', 'f-1');
+  assert.deepEqual([rufe[0].method, rufe[0].url], ['PUT', PI + '/bib/files/f-1']); assert.deepEqual(JSON.parse(rufe[0].body), { geaendert: 5, meta: { name: 'ลาก่อน' } });
+  assert.deepEqual([rufe[2].method, rufe[2].url, rufe[2].body], ['PUT', PI + '/bib/files/f-1/ton', ton]);
+  assert.deepEqual([rufe[3].method, rufe[3].url], ['DELETE', PI + '/bib/files/f-1']);
+});
+
+test('Ton holen: ganz oder nur ein Ausschnitt zum Probehören', async () => {
+  erlaubt('granted'); const rufe = netz([{ body: new ArrayBuffer(6) }, { status: 206, body: new ArrayBuffer(2) }]), pi = verbindung('192.168.178.20', 'x');
+  assert.equal((await pi.ton('files', 'f-1')).byteLength, 6); assert.equal('Range' in rufe[0].headers, false);
+  assert.equal((await pi.ton('files', 'f-1', 10, 12)).byteLength, 2); assert.equal(rufe[1].headers.Range, 'bytes=10-11');
+});
+
+test('Voller Pi oder zu große Aufnahme wird vor dem Hochladen gemeldet', async () => {
+  erlaubt('granted'); let rufe = netz([{ body: { ...BIB, bibliothek: { belegt_gb: 10, grenze_gb: 10 } } }]); const pi = verbindung('192.168.178.20', 'x');
+  await assert.rejects(pi.tonSenden('files', 'f-1', new ArrayBuffer(4)), e => /voll/.test(e.message) && e.status === 507); assert.equal(rufe.length, 1);
+  rufe = netz([{ body: { ...BIB, max_mb: 0.000001 } }]);
+  await assert.rejects(pi.tonSenden('takes', 't', new Blob(['xxxx'])), e => e.status === 413); assert.equal(rufe.length, 1);
+});
+
+test('Von allein meldet sich die App nur, wenn der Browser es schon erlaubt hat', async () => {
+  const pi = verbindung('192.168.178.20', 'x'); erlaubt('prompt'); assert.equal(await pi.erlaubt(), false); erlaubt('denied'); assert.equal(await pi.erlaubt(), false);
+  erlaubt('granted'); assert.equal(await pi.erlaubt(), true); assert.equal(await verbindung('https://pi.example.org', 'x').erlaubt(), true);
+});

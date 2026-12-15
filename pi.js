@@ -58,11 +58,12 @@ export function verbindung(adr, schluessel) {
     }
     if (r.ok) return r;
     let text = ''; try { text = (await r.json()).fehler; } catch (e) { /* keine Antwort vom Dienst selbst */ }
-    throw new Error(text || `Der Pi antwortet mit Fehler ${r.status}`);
+    throw Object.assign(new Error(text || `Der Pi antwortet mit Fehler ${r.status}`), { status: r.status });
   }
   const json = async (weg, opt) => (await ruf(weg, { frist: 15000, ...opt })).json();
   const auftrag = id => '/jobs/' + encodeURIComponent(id);
   const ping = () => json('/ping');
+  const eintrag = (art, id) => `/bib/${encodeURIComponent(art)}/${encodeURIComponent(id)}`;
 
   return {
     ping,
@@ -75,5 +76,22 @@ export function verbindung(adr, schluessel) {
     },
     spur: async (id, name) => wavLesen(await (await ruf(`${auftrag(id)}/stems/${encodeURIComponent(name)}?fmt=app`)).arrayBuffer()),
     loeschen: id => json(auftrag(id), { method: 'DELETE' }),
+    // ohne Rückfrage des Browsers erreichbar? Nur dann meldet sich die App von allein
+    erlaubt: async () => !lokal || (await erlaubnis(eigener)) === 'granted',
+
+    // --- Bibliothek ---
+    async bibliothek(seit, bib) {
+      try { return await json(`/bib?seit=${seit}&bib=${encodeURIComponent(bib)}`); }
+      catch (e) { if (e.status === 404) throw Object.assign(new Error('Der Dienst auf dem Pi kennt noch keine Bibliothek, bitte dort aktualisieren'), { alt: true }); throw e; }
+    },
+    eintragen: (art, id, geaendert, meta) => json(eintrag(art, id), { method: 'PUT', body: JSON.stringify({ geaendert, meta }) }),
+    bibLoeschen: (art, id) => json(eintrag(art, id), { method: 'DELETE' }),
+    async tonSenden(art, id, daten) {
+      const p = await ping(), n = daten.byteLength ?? daten.size, b = p.bibliothek;   // vorher fragen, siehe senden()
+      if (n > p.max_mb * 1e6) throw Object.assign(new Error(`Größer als ${p.max_mb} MB, bleibt nur auf diesem Gerät`), { status: 413 });
+      if (b.belegt_gb * 1e9 + n > b.grenze_gb * 1e9) throw Object.assign(new Error('Bibliothek auf dem Pi ist voll, bitte dort etwas löschen'), { status: 507 });
+      return (await ruf(eintrag(art, id) + '/ton', { method: 'PUT', body: daten })).json();
+    },
+    ton: async (art, id, von, bis) => (await ruf(eintrag(art, id) + '/ton', bis ? { headers: { Range: `bytes=${von}-${bis - 1}` } } : {})).arrayBuffer(),
   };
 }
